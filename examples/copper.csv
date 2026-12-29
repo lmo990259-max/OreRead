@@ -1,0 +1,3 @@
+test,stage,element,unit,feed_grade,product,yield_pct,grade,recovery_pct
+A,闭路全流程,Cu,%,1.20,铜精矿,4.00,24.00,80.00
+A,闭路全流程,Cu,%,1.20,尾矿,96.00,0.25,20.00

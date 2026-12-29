@@ -1,0 +1,6 @@
+interface:
+  display_name: "OreRead"
+  short_description: "精读矿物加工论文，逐页追溯选矿指标，核对品位、产率和回收率"
+  default_prompt: "请用 $oreread 精读我指定的选矿论文，按原页列出流程、药剂制度、产品指标与待核问题。"
+policy:
+  allow_implicit_invocation: false
