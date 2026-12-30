@@ -1,0 +1,1 @@
+"""OreVision local digitization tools."""

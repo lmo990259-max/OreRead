@@ -9,7 +9,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from reportlab.pdfgen.canvas import Canvas
 
-TOOLS = {"read_paper", "extract_tables", "extract_experiments", "extract_reagents",
+TOOLS = {"extract_passages", "review_evidence", "read_paper", "extract_tables", "extract_experiments", "extract_reagents",
          "batch_process", "check_mass_balance", "check_metal_balance"}
 
 
@@ -64,6 +64,13 @@ async def verify(executable=None):
                 assert x["next_page"] == 2 and "OreRead" in x["pages"][0]["text"]
                 x = await call("read_paper", file=pdf.name, start_page=2)
                 assert x["next_page"] is None and x["pages"][0]["warnings"]
+                x = await call("extract_passages",file=pdf.name)
+                assert x["pages"][0]["passages"][0]["measurements"][0]["value"] == "6"
+                x = await call("review_evidence",file=pdf.name,page=1,limit=1)
+                assert x["next_record"] == 2 and x["records"][0]["id"] in x["provenance"]
+                more = await call("review_evidence",file=pdf.name,page=1,start_record=2)
+                assert more["total_records"] == len(more["records"])+1
+                assert more["next_record"] is None and more["sha256"]==x["sha256"]
                 x = await call("extract_tables", file=pdf.name)
                 assert x["pages"][0]["tables"][0]["rows"][1][3] == "24"
                 x = await call("extract_experiments", file=pdf.name)
@@ -95,4 +102,4 @@ class TestStdio(unittest.TestCase):
 
 if __name__=="__main__":
     asyncio.run(asyncio.wait_for(verify(sys.argv[1] if len(sys.argv)>1 else None), timeout=60))
-    print("PASS: all seven tools over stdio")
+    print("PASS: all nine tools over stdio")

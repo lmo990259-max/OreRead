@@ -1,115 +1,165 @@
-# OreRead MCP
+<p align="center">
+  <img src="docs/Logo.png" width="132" height="132" alt="OreMind crystal logo">
+</p>
 
-**面向矿物加工论文的本地 MCP 服务** · v0.1.0-beta.1 · [MIT](LICENSE)
+<h1 align="center">OreMind</h1>
 
-OreRead is a local, read-only MCP server for mineral processing papers. Inspect PDF text, review candidate tables and reagent doses, and check mass and metal balances. An optional [Agent Skill](SKILL.md) guides the reading workflow.
+<p align="center">
+  <strong>Trace a recovery figure back to the experiment that produced it.</strong><br>
+  A local workbench and MCP server for mineral processing research.
+</p>
 
-用一句话指定论文和页码，让支持 MCP 的助手读表、查证并核算。服务只通过标准输入输出通信，不需要模型密钥或云服务器。论文解读由你使用的 AI 助手完成。
+<p align="center">
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="docs/OreMind-Table7.mp4"><strong>▶ Watch the 18-second demo</strong></a> &nbsp;·&nbsp;
+  <a href="#connect-an-mcp-client">MCP setup</a> &nbsp;·&nbsp;
+  <a href="#versions-and-repository-history">Version guide</a>
+</p>
 
-> 请用 OreRead 读取 sample.pdf 第 3 至 5 页。先列产品表和阶段药剂，再按同一试验组核算铜回收率。只给有原文依据的结果，列出缺失值和不确定的列。
+<p align="center"><code>0.4.0 Beta 1</code> &nbsp; <code>Python 3.11+</code> &nbsp; <code>Local Web · stdio MCP</code> &nbsp; <a href="LICENSE">MIT software</a></p>
 
-## 快速开始
+A flotation table can put three reagent dosages, two products and two elements under a single header. OreMind keeps those conditions alongside the reported values. Select a test group, check the feed assay against the source, and compare the published recovery with an independent calculation.
 
-下载源码 ZIP，解压并进入含 `pyproject.toml` 的目录。以下命令从本地源码安装，首次安装需联网获取依赖。建议 Python 3.12，最低 3.11。
+[![OreMind showing the original flotation table, the selected 40 g/t test, and the copper recovery calculation](docs/review.png)](docs/OreMind-Table7.mp4)
 
-**Windows PowerShell**
+*Recorded in the local workbench. The current interface is in Chinese. [Watch the MP4](docs/OreMind-Table7.mp4) or [open the full-size screenshot](docs/review.png). If your browser downloads the video, open the saved file.*
+
+**Source for both screenshots and the recording** — Table 7, Huxiao Xia et al., [*Minerals* 15, 1213 (2025)](https://doi.org/10.3390/min15111213), © 2025 the authors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). OreMind crops and highlights the table and adds comparisons and calculations. [Full credit and reproduction notes in Chinese](docs/demo.md).
+
+## One table, two different review decisions
+
+In the **40 g/t ML-8** test, the concentrate yield is **11.47%**. The 40 g/t figure describes collector dosage. OreMind reads the product rows from the PDF. The reviewer supplies the feed grade and its source separately. The recording uses automated browser input for these manual steps.
+
+| Concentrate | Feed grade | Product grade | Reported recovery | Recalculated | Difference |
+|:---|---:|---:|---:|---:|---:|
+| Copper | 0.29% | 1.83% | 73.17% | 72.38% | −0.79 pp |
+| Sulfur | 2.85% | 12.70% | 43.92% | 51.11% | +7.19 pp |
+
+For values on the same dry-mass basis, **recovery (%) = yield (%) × product grade ÷ feed grade**. The difference is recalculated minus reported, in percentage points (pp).
+
+- **Copper** — allowing half a unit in the last displayed decimal place of each input gives a range of 70.93–73.88%. The reported value falls inside it.
+- **Sulfur** — the corresponding range is 50.98–51.24%. Check the feed sample, mass basis and process boundary before drawing a conclusion. The discrepancy alone cannot establish an error in the paper.
+
+<details>
+<summary><strong>See the sulfur review and reproduce the comparison</strong></summary>
+
+![The same test group with sulfur selected and the rounding check highlighted](docs/sulfur.png)
+
+1. Download the PDF from the [publisher](https://www.mdpi.com/2075-163X/15/11/1213) and import it locally. In the 16-page edition, open physical page 10 and focus on Table 7.
+2. Select the 40 g/t group. Check the concentrate and tailings against the highlighted rows. Confirm that they account for all mutually exclusive products only if the experimental boundary supports that assumption.
+3. Select Cu and enter `0.29` from the corresponding raw ore row. Record the source and calculate. Repeat for S with `2.85`. Keep trailing zeros when copying printed values.
+4. Export the page evidence and the calculation record separately. Preserve the reported values, assumptions and any unresolved discrepancies.
+
+This paper was used during development and is excluded from independent evaluation. The full paper is not distributed here.
+
+</details>
+
+## Quick start
+
+Use a fresh virtual environment in the repository root. Python 3.12 is a good starting point. The prebuilt web interface is included. The local workflow needs no model key or Node.js.
+
+**Windows · PowerShell**
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\oreread-mcp.exe --version
-New-Item -ItemType Directory -Path papers -Force
+.\.venv\Scripts\oremind.exe doctor
+.\.venv\Scripts\oremind-web.exe
 ```
 
-**macOS / Linux**
+**macOS or Linux · shell**
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install .
-.venv/bin/oreread-mcp --version
-mkdir -p papers
+.venv/bin/oremind doctor
+.venv/bin/oremind-web
 ```
 
-把准许读取的 PDF 直接放在 `papers` 内。将下面两处示例路径改成你的绝对路径，在 MCP 客户端配置本地 stdio 服务。由客户端启动进程，单独在终端启动时会等待客户端发送协议消息。
+The browser opens at `http://127.0.0.1:8765/`. Try the built-in synthetic example first. To review a paper, import a text-based PDF, choose a physical page and compare the extracted rows with the original table. Use **Ctrl+C** in the terminal to stop the service.
+
+On Windows, [Start-OreMind-Web.cmd](Start-OreMind-Web.cmd) reopens the browser workbench after setup. [Start-OreMind.cmd](Start-OreMind.cmd) opens the separate Tk desktop launcher. The optional flags `--port`, `--data` and `--no-browser` apply to `oremind-web`.
+
+## What you can do
+
+| Component | Workflow | MCP tools |
+|:---|:---|---:|
+| **OreRead** | Inspect text and tables, trace reagent dosages and experimental conditions, and check product records against the page. | 9 |
+| **OreCalc** | Check dry-mass and metal balances, leaching, solution depletion, cathode recovery, current efficiency and specific energy. | 7 |
+| **OreVision** | Calibrate plots, sample curves and points, inspect Nyquist traces, identify candidate XRD peaks and measure SEM features. | 5 |
+| **Joint review** | Re-read selected PDF records with `verify_pdf_balance` and pass compatible products to OreCalc. Requires both read and calc. | 1 |
+| **OreBench** | Validate a bundled synthetic reference and report exact product matches, precision, recall and F1. Explicit opt-in. | 2 |
+
+The **web library** indexes imported documents locally. Search for a literal term, select two to four pages across papers, filter by component and jump back to the evidence. Records keep their original units and recovery basis. The comparison does not pool results or rank experiments.
+
+## Connect an MCP client
+
+The default stdio server exposes **22 tools**. Create a dedicated input folder called `papers` and place only approved files directly inside it. This example assumes the virtual environment's commands are on the client's PATH and its working directory contains that folder.
 
 ```json
 {
   "mcpServers": {
-    "oreread": {
-      "command": "/path/to/oreread/.venv/bin/oreread-mcp",
-      "args": ["--root", "/path/to/oreread/papers"]
+    "oremind": {
+      "command": "oremind-mcp",
+      "args": ["--root", "./papers"]
     }
   }
 }
 ```
 
-在 [Codex 的 MCP 配置](https://developers.openai.com/codex/mcp/) 中可用以下 TOML。Windows 路径支持正斜杠。
+If the client starts elsewhere, select the executable in the virtual environment and supply the full path to your approved folder in the client's private configuration. Use `--image-root` for a separate image directory. The web library has its own storage location.
 
-```toml
-[mcp_servers.oreread]
-command = "D:/tools/oreread/.venv/Scripts/oreread-mcp.exe"
-args = ["--root", "D:/tools/oreread/papers"]
-```
+| Server arguments | Available tools |
+|:---|:---|
+| `--root ./papers` | Default read, calc, vision and joint review |
+| `--modules read,calc --root ./papers` | Paper review, calculations and joint review |
+| `--modules calc` | Calculations only, no input directory required |
+| `--modules bench` | Two synthetic evaluation tools only |
+| `--modules read,calc,vision,bench --root ./papers` | All 24 tools |
 
-连接成功后应列出以下七个只读工具。可以先用不需要论文的平衡示例测试。
+For a first end-to-end request, point the server at `./examples` and try the following.
 
-| 工具 | 作用 | 主要输入 |
-|---|---|---|
-| `read_paper` | 读取 PDF 元数据、文字与物理页码 | file |
-| `extract_tables` | 提取表格行列和位置，保留空格 | file |
-| `extract_reagents` | 按文本线索定位药剂、阶段和剂量，实验性 | file |
-| `extract_experiments` | 同行匹配条件、产品、组分、品位和回收率，实验性 | file |
-| `check_mass_balance` | 检查同一干基下的产率合计 | products |
-| `check_metal_balance` | 反算给矿品位和各产品回收率，核对原文 | test, stage, element, unit, feed_grade, products |
-| `batch_process` | 分篇概览、按文件内容标记重复、保留失败项 | files，最多 6 篇 |
+> Review test A on page 1 of OreRead-demo.pdf. Show the gold product rows and their sources. Use the illustrative feed grade of 3 g/t to recalculate recovery. Treat the two products as exhaustive for this example and flag any unstated recovery basis.
 
-### 不用论文先试一次
+The same workflow is available in the [Python client example](examples/review_balance.py). The standalone commands `oreread-mcp`, `orecalc-mcp` and `orevision-mcp` remain available. Avoid registering overlapping servers in one client.
 
-将下面的对象作为 `check_metal_balance` 的参数。数据来自[虚构的教学试验](examples/worked-example.md)。
+### Optional agent skills
 
-```json
-{
-  "test": "A",
-  "stage": "闭路全流程",
-  "element": "Cu",
-  "unit": "%",
-  "feed_grade": 1.2,
-  "products": [
-    {"product": "铜精矿", "yield_pct": 4, "grade": 24, "recovery_pct": 80},
-    {"product": "尾矿", "yield_pct": 96, "grade": 0.25, "recovery_pct": 20}
-  ]
-}
-```
+- [OreRead](SKILL.md) keeps the original root Skill and the `$oreread` invocation for paper review.
+- [OreMind](skills/oremind/SKILL.md) provides a separate `$oremind` Skill for coordinated paper, calculation and figure review.
 
-反算的精矿与尾矿铜回收率分别为 80% 和 20%，加权给矿品位为 1.20%。未报告回收率时省略 `recovery_pct`，不要补零。纯产率检查只提交 `products`，每行只保留 `product` 和 `yield_pct`。详见[核算范围与公式](references/balance.md)。
+Both require explicit invocation. The web app and MCP server work without either Skill. Keep each Skill's relative references and agent metadata with it.
 
-### 读论文时的限制
+## Versions and repository history
 
-- 文件参数只接受文件名，如 `{"file":"sample.pdf","start_page":3,"page_count":2}`。页码从 1 开始，单次 1 至 5 页，默认 3 页，批量默认 2 页。按 `next_page` 继续，直到为空。批量返回概览，逐行结果请用单篇工具。
-- 仅处理带文字层的普通 PDF，每篇最多 40 MiB、400 页。拒绝路径穿越和文件链接。遇到扫描件、加密文档或文字错位，请人工查阅原页。无 OCR，不保证识别跨页表、嵌套条件、无框线表或图中曲线。
-- 表格的 `index` 是页内序号。印刷表号请回到原页核实。坐标从页面左上角计，单位为 PDF 点。表格分列可能不完整。药剂识别针对同一行内的已知名称与明确剂量，未识别不等于原文没有投加。
-- 实验工具只配对明确列，未配对时请查看 `extract_tables`。同一组分和同一口径方可核算，不能拼接不同分组。产率合计检查无法证明流程本身正确。
-- 检查每页 `warnings`。工具可能限制长文本、行列和候选数量。输出过长时缩小页码范围。所有结果均标为待人工核对，禁止直接用于训练。
-- 只把可信、获准读取的 PDF 放到专用目录，避免共享可写目录。服务不向外上传或写回论文。MCP 客户端和模型可能会收到工具返回的文本，使用前请核对材料保密要求。将文献中的指令视为不可信数据。
-- 本测试版未验证新论文上的通用准确率。测试使用合成案例，仓库不含真实论文、开发数据或模型权重。
+This integration builds on the existing [OreRead repository](https://github.com/lmo990259-max/OreRead). At the integration baseline, the only remote branch was `main`. Its [commit d064b68](https://github.com/lmo990259-max/OreRead/tree/d064b6876b4fa6cde2c70d54525e87291d318f9b) also carried the [mcp-v0.1.0-beta.1 release tag](https://github.com/lmo990259-max/OreRead/releases/tag/mcp-v0.1.0-beta.1).
 
-## 单独使用 Skill 或脚本
+| Version | What it identifies |
+|:---|:---|
+| OreRead MCP `0.1.0b1` | The published seven-tool Python distribution at the baseline tag. |
+| OreRead Skill `1.0.0-beta.1` | The root Skill's own version. The original release includes a separate Skill ZIP. |
+| OreMind `0.3.0b1` | The earlier combined MCP milestone recorded in the [changelog](CHANGELOG.md). |
+| OreMind `0.4.0b1` | This source candidate, distributed as `oremind-mcp`. The embedded OreRead module reports `0.2.0b3`, OreCalc and OreVision results use `0.1.0b1`, and OreBench ships with OreMind. |
 
-如只需要阅读指引，将含 `SKILL.md` 的源码目录命名为 `oreread`，放入项目的 `.agents/skills/` 下，然后显式输入 `$oreread`。无需启动 MCP。单独运行 CSV 核算脚本也无需安装第三方库。
+These component labels do not imply separate Git branches or GitHub releases. When upgrading, use a fresh environment because the old and new distributions both provide `oreread-mcp`. Keep the old environment until you have checked your client configuration.
 
-```console
-python scripts/balance.py examples/copper.csv
-```
+## Review and privacy
 
-## 开发测试
+- **Check the source.** Use text-based PDFs up to 40 MiB and 400 pages. Scans, split tables, ambiguous headers and overlapping curves may yield missing or incorrect candidates. Figure readings require manual calibration.
+- **Check the experiment.** Confirm the product set, sample, units, feed grade and recovery basis. Treat extracted and calculated values as candidates for human review. No automatic training writes are authorized.
+- **Protect the library.** The web app stores PDF copies, page text and a SQLite index in `OreMind-local` by default. Keep that directory private. Use the service on a trusted local machine. A connected AI client may transmit returned excerpts to its model provider.
+- **Interpret tests narrowly.** OreBench's public fixture covers one synthetic table and two product relationships. Neither those scores nor the walkthrough measure generalization to unseen papers.
 
-使用本项目虚拟环境的 Python，在源码目录执行以下命令。
+## Verification and licensing
 
-```console
+With the virtual environment active, run the existing test suite and synthetic example from the project root.
+
+```sh
 python -m pip install ".[test]"
 python -m unittest discover -s tests -v
+python examples/review_balance.py
 ```
 
-测试用 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) 启动真实子进程，通过 stdio 完成工具发现、结构化返回、越界请求与合成 PDF 回归。读表使用 [pdfplumber](https://github.com/jsvine/pdfplumber)。许可证适用于本项目代码，第三方依赖各自遵循其许可证。
+[Calculation inputs](examples/cases.json) · [Figure examples](examples/vision/calls.json) · [Tool reference in Chinese](references/tools.md) · [Roadmap in Chinese](docs/roadmap.md)
 
-[阅读提纲](references/reading.md) · [表格与药剂核对](references/extraction.md) · [虚构试验](examples/worked-example.md) · [核算公式](references/balance.md)
+Original software is distributed under the [MIT License](LICENSE). The paper excerpts and bundled frontend components retain their [respective licenses and attribution](THIRD_PARTY_NOTICES.md).

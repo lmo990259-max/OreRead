@@ -59,7 +59,7 @@ def quantities(text, previous=""):
             if metal and field!="dosage":
                 r['element']=metal[1]
             if len(pieces)>1:
-                r.update(expression=m[0],part=i+1,part_count=len(pieces))
+                r.update(expression=m[0],expression_start=m.start(),part=i+1,part_count=len(pieces))
             if len(stages)==len(pieces):
                 r['stage']=stages[i]
             yield r

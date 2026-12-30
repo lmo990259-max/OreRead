@@ -7,7 +7,9 @@ import stat
 
 import pdfplumber
 
-from .extraction import doses, experiments
+from .extraction import doses, analyze
+from .passages import passages
+from .process import process_table
 from .grids import tables
 
 MAX_BYTES = 40 * 1024 * 1024
@@ -83,16 +85,26 @@ class Library:
         if mode == "text":
             entry["text"] = text
             return
-        if mode in ("reagents", "summary"):
+        if mode in ("passages", "evidence"):
+            parts = passages(text)
+            entry["passages"] = parts[:80]
+            if len(parts)>80:
+                notes.append("仅显示前 80 个正文或图表标题片段")
+            if any(len(line)>2000 for line in text.splitlines()):
+                notes.append("正文中超过 2000 字的长行未执行条件提取")
+            if mode=="passages":
+                return
+        if mode in ("reagents", "summary", "evidence"):
             items = doses(text)
             entry["reagent_count"] = len(items)
-            if mode == "reagents":
+            if mode in ("reagents", "evidence"):
                 entry["reagents"] = items[:50]
-                if not items:
+                if not items and mode=="reagents":
                     notes.append("未识别明确的药剂用量。表格或跨行信息需另查")
                 if len(items) > 50:
                     notes.append("仅显示前 50 条药剂记录")
-                return
+                if mode == "reagents":
+                    return
         found = tables(page)
         entry["table_count"] = len(found)
         if not found:
@@ -103,18 +115,32 @@ class Library:
         for number, table in enumerate(found[:8], 1):
             rows = table.pop("rows")
             item = dict(index=number, row_count=len(rows), **table)
-            if mode == "tables":
+            if mode in ("tables","evidence"):
                 item["rows"] = [[None if cell is None else cell[:240] for cell in row[:32]]
                                 for row in rows[:60]]
                 if len(rows) > 60 or any(len(row) > 32 or any(len(c or "") > 240 for c in row)
                                          for row in rows):
                     notes.append(f"候选表 {number} 的行、列或文本已截断")
-            else:
-                pairs = experiments(rows)
+            if mode != "tables":
+                data = analyze(rows,table.get("spans",[]))
+                process = None if data["headers"] else process_table(rows,table.get("spans",[]))
+                if process:
+                    data["issues"]=process["issues"]
+                    item["process_count"]=len(process["process"])
+                pairs = data["experiments"]
                 item["candidate_count"] = len(pairs)
-                if mode == "experiments":
+                if mode in ("experiments","evidence"):
+                    if process:
+                        item["process"]=process["process"][:80]
+                        if len(process["process"])>80:
+                            notes.append(f"候选表 {number} 条件记录仅返回前 80 条")
+                    item["headers"] = data["headers"]
+                    item["partial"] = data["partial"][:80]
+                    item["issues"] = data["issues"][:80]
+                    if len(data["partial"])>80 or len(data["issues"])>80:
+                        notes.append(f"候选表 {number} 部分待核项超过 80 条，需核查原件")
                     item["experiments"] = pairs[:80]
-                    if not pairs:
+                    if not pairs and not item.get("process"):
                         notes.append(f"候选表 {number} 未建立完整关联，请查看 extract_tables")
                     if len(pairs) > 80:
                         notes.append(f"候选表 {number} 仅返回前 80 条")

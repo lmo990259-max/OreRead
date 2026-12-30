@@ -137,14 +137,99 @@ def tables(page):
     for table in page.find_tables():
         rows=table.extract()
         if len(rows)>=2 and len(rows[0])>=2 and sum(bool(clean(c)) for r in rows for c in r)>=3:
-            result.append(dict(bbox=list(table.bbox),method="grid",rows=rows))
+            result.append(dict(bbox=list(table.bbox),method="grid",rows=rows,spans=_spans(table)))
     for item in _borderless(page):
         if not any(_overlap(item["bbox"],x["bbox"]) for x in result):
             result.append(item)
     for box in _bands(page):
         if any(_overlap(box,item["bbox"]) for item in result):
             continue
+        from .ruled import ruled_products
+        grouped=ruled_products(page,box)
+        if grouped:
+            result.append(grouped)
+            continue
         rows=_aligned(page,box)
         if rows:
             result.append(dict(bbox=list(box),method="alignment",rows=rows))
+    lines=page.extract_text_lines(x_tolerance=1.5, return_chars=False)
+    for item in _open_grid(page,lines):
+        if not any(_overlap(item["bbox"],x["bbox"]) for x in result):
+            result.append(item)
+    for item in result:
+        _label(item,lines)
     return sorted(result,key=lambda t:(t["bbox"][1],t["bbox"][0]))
+
+
+def _spans(table):
+    """Find demonstrably merged cells, never infer a merge from missing content."""
+    rows = table.rows
+    tops = [r.bbox[1] for r in rows]
+    result = []
+    for i,r in enumerate(rows):
+        for j,cell in enumerate(r.cells):
+            if cell is None:
+                continue
+            for k in range(i+1,len(rows)):
+                if tops[k]>=cell[3]-.1 or rows[k].cells[j] is not None:
+                    break
+                result.append(dict(row=k+1,column=j+1,from_row=i+1))
+    return result
+
+
+def _open_grid(page, lines):
+    """Only accept explicitly captioned, aligned, single-tier borderless products."""
+    from .passages import caption_label
+    from .extraction import analyze, heading
+    words = None
+    for i,line in enumerate(lines[:-3]):
+        label=caption_label(line["text"])
+        if not label or label[0]!="table" or re.match(r"续表",line["text"]):
+            continue
+        first=lines[i+1]
+        if first['top']-line['bottom']>55:
+            continue
+        if words is None:
+            words=page.extract_words(x_tolerance=1.5,y_tolerance=3)
+        head=sorted([w for w in words if first['top']-2<=w['top']<=first['bottom']-1],key=lambda w:w['x0'])
+        groups=[]
+        for w in head:
+            if not groups or w["x0"]-groups[-1][-1]["x1"]>12:
+                groups.append([])
+            groups[-1].append(w)
+        names=[" ".join(w["text"] for w in g) for g in groups]
+        if not 3<=len(names)<=24 or not heading(names):
+            continue
+        cuts=[(l[-1]["x1"]+r[0]["x0"])/2 for l,r in zip(groups,groups[1:])]
+        from bisect import bisect_right
+        rows=[names]
+        prev=first
+        for l in lines[i+2:i+122]:
+            if l['top']-prev['bottom']>32 or caption_label(l["text"]):
+                break
+            cells=[[] for _ in names]
+            for w in sorted((v for v in words if l['top']-2<=v['top']<=l['bottom']-1),key=lambda v:v["x0"]):
+                cells[bisect_right(cuts,(w["x0"]+w["x1"])/2)].append(w["text"])
+            row=[" ".join(cell) or None for cell in cells]
+            if sum(bool(re.fullmatch(r"\d+(?:\.\d+)?%?",s or "")) for s in row)<2:
+                break
+            rows.append(row)
+            prev=l
+        if len(rows)>=3 and analyze(rows)["headers"]:
+            region=lines[i+1:i+1+len(rows)]
+            yield dict(rows=rows,method="caption_alignment",
+                       bbox=[min(l["x0"] for l in region),first["top"],max(l["x1"] for l in region),prev["bottom"]])
+
+
+def _label(t,lines):
+    from .passages import caption_label
+    left,top,right,_=t["bbox"]
+    nearby=[l for l in lines if 0<=top-l["bottom"]<=55 and l["x0"]<right and l["x1"]>left]
+    for l in reversed(nearby[-2:]):
+        match=caption_label(l["text"])
+        if match and match[0]=="table":
+            t.update(printed_table=match[1],caption=clean(l['text']),
+                     caption_bbox=[l[k] for k in ("x0","top","x1","bottom")])
+            return
+        if match or re.search(r"[\d.]+\s+[\d.]+",l["text"]):
+            break

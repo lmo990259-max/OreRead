@@ -1,0 +1,6 @@
+interface:
+  display_name: "OreMind"
+  short_description: "核对指定的矿物加工论文、图谱和选矿金属平衡"
+  default_prompt: "请用 $oremind 复核我指定的表格，保留原文位置、单位和缺项。"
+policy:
+  allow_implicit_invocation: false

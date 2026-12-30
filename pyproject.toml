@@ -3,21 +3,44 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "oreread-mcp"
-version = "0.1.0b1"
-description = "Local, review-only mineral processing literature tools for MCP"
-readme = "README.md"
+name = "oremind-mcp"
+version = "0.4.0b1"
+description = "Local mineral processing MCP for PDF evidence, metallurgical balances and calibrated chart readings"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["mcp>=1.26,<2", "pdfplumber>=0.11.7,<0.12", "pydantic>=2.11,<3"]
+readme = "README.md"
+dependencies = [
+  "mcp>=1.30,<2",
+  "pydantic>=2.11,<3",
+  "pdfplumber>=0.11.7,<0.12",
+  "openpyxl>=3.1,<4",
+  "numpy>=2.1,<3",
+  "pillow>=11,<14",
+  "fastapi>=0.116,<1",
+  "uvicorn>=0.34,<1",
+  "python-multipart>=0.0.20,<1",
+]
 
 [project.optional-dependencies]
-test = ["reportlab>=4,<5"]
+test = ["reportlab>=4,<5", "httpx>=0.28,<1"]
 
 [project.scripts]
+oremind-web = "oremind.web:main"
+oremind-mcp = "oremind.server:main"
+oremind = "oremind.desktop:main"
+oreread = "oreread.cli:main"
 oreread-mcp = "oreread.server:main"
+orecalc-mcp = "orecalc.server:main"
+orecalc-example = "orecalc.demo:main"
+orevision-mcp = "orevision.server:main"
+orevision-viewer = "orevision.viewer:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["oreread*"]
+include = ["oremind*", "oreread*", "orecalc*", "orevision*"]
+
+[tool.setuptools.package-data]
+oremind = ["demo/*.pdf","demo/*.json","static/index.html","static/assets/*"]
+oreread = ["review.html"]
+orecalc = ["cases.json"]

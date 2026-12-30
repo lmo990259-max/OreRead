@@ -1,0 +1,142 @@
+{
+  "digitize_curve": {
+    "data": {
+      "file": "curve.png",
+      "source": "合成图 1 / 样品 A",
+      "left": 20,
+      "right": 220,
+      "top": 20,
+      "bottom": 120,
+      "x": {
+        "start": 0,
+        "end": 10,
+        "unit": "min"
+      },
+      "y": {
+        "start": 0,
+        "end": 100,
+        "unit": "%"
+      },
+      "color": "#1268bc",
+      "tolerance": 20,
+      "samples": 21
+    }
+  },
+  "calibrated_points": {
+    "data": {
+      "file": "curve.png",
+      "source": "合成图 1 / 样品 A",
+      "left": 20,
+      "right": 220,
+      "top": 20,
+      "bottom": 120,
+      "x": {
+        "start": 0,
+        "end": 10,
+        "unit": "min"
+      },
+      "y": {
+        "start": 0,
+        "end": 100,
+        "unit": "%"
+      },
+      "points": [
+        [
+          20,
+          110
+        ],
+        [
+          120,
+          70
+        ],
+        [
+          120,
+          60
+        ],
+        [
+          220,
+          30
+        ]
+      ]
+    }
+  },
+  "nyquist_trace": {
+    "data": {
+      "file": "eis.png",
+      "source": "合成图 1 / 样品 A",
+      "left": 20,
+      "right": 220,
+      "top": 20,
+      "bottom": 120,
+      "x": {
+        "start": 0,
+        "end": 20,
+        "unit": "ohm"
+      },
+      "y": {
+        "start": 0,
+        "end": 10,
+        "unit": "ohm"
+      },
+      "color": "#1268bc",
+      "tolerance": 20,
+      "samples": 21,
+      "ordinate": "-Im"
+    }
+  },
+  "xrd_peaks": {
+    "data": {
+      "file": "peaks.png",
+      "source": "合成图 1 / 样品 A",
+      "left": 20,
+      "right": 220,
+      "top": 20,
+      "bottom": 120,
+      "x": {
+        "start": 10,
+        "end": 90,
+        "unit": "2theta_deg"
+      },
+      "y": {
+        "start": 0,
+        "end": 100,
+        "unit": "a.u."
+      },
+      "color": "#1268bc",
+      "tolerance": 20,
+      "samples": 21,
+      "min_prominence": 15,
+      "window_px": 27
+    }
+  },
+  "sem_lengths": {
+    "data": {
+      "file": "sem.png",
+      "source": "合成图 2 / 横向量取",
+      "scale": [
+        [
+          30,
+          110
+        ],
+        [
+          130,
+          110
+        ]
+      ],
+      "length": 10,
+      "unit": "um",
+      "segments": [
+        [
+          [
+            80,
+            50
+          ],
+          [
+            130,
+            50
+          ]
+        ]
+      ]
+    }
+  }
+}

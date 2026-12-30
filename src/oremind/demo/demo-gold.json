@@ -1,0 +1,36 @@
+{
+  "schema": "oreread.gold/1",
+  "source_sha256": "fc70bc204f6facc9fb96c8bdd7e246184790a162ebd8ccc74636f782231dfca4",
+  "scope": [
+    {
+      "page": 1,
+      "printed_table": "1",
+      "expected": [
+        {
+          "product": "Concentrate",
+          "element": "Au",
+          "unit": "g/t",
+          "conditions": {
+            "Test": "A"
+          },
+          "basis": "unspecified",
+          "grade": "48",
+          "yield_pct": "5",
+          "recovery_pct": "80"
+        },
+        {
+          "product": "Tailings",
+          "element": "Au",
+          "unit": "g/t",
+          "conditions": {
+            "Test": "A"
+          },
+          "basis": "unspecified",
+          "grade": "0.632",
+          "yield_pct": "95",
+          "recovery_pct": "20"
+        }
+      ]
+    }
+  ]
+}

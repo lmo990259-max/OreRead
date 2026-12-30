@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>OreRead · 文献复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#163c3a;background:#f4f5f0;font:14px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;--quiet:#607471;--line:#dce4df;--dark:#123f3b;--rust:#9b4827}
+h1,h2,h3,p{margin:0}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #cbd8d2;background:white;border-radius:7px;padding:8px 12px;max-width:100%}button,select{cursor:pointer}button:hover,select:hover{border-color:#247565}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #df8b54}button:disabled{opacity:.4;cursor:default}small,.muted{color:var(--quiet);font-size:12px}.mono{font:12px/1.55 Consolas,monospace;overflow-wrap:anywhere}
+header,.row,.tools,.title,.nav{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.spacer{flex:1}header{background:var(--dark);color:white;padding:15px 4vw}header b{font-size:23px;letter-spacing:-.8px}header svg{width:31px;height:34px}header span{color:#b3cec3;margin-left:10px}header button{background:transparent;color:white;border:1px solid #ffffff66;padding:6px 13px}header button:hover{background:#27504c}header .solid{background:#ffdfbe;color:#5b321c;border-color:#ffdfbe}header .solid:hover{background:#fcd2a6}
+main{width:92vw;max-width:1580px;margin:24px auto 40px}.title{margin-bottom:18px}.title h1{font-size:23px;line-height:1.4;overflow-wrap:anywhere}.tag{display:inline-block;padding:3px 9px;border-radius:5px;font-size:12px;background:#edf4ef;color:#256057}.alert{background:#fcf0e5;color:var(--rust)}.meta{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}.meta article{background:white;border:1px solid var(--line);padding:13px 18px;border-radius:11px}.meta strong{display:block;font-size:25px;font-weight:600;font-variant-numeric:tabular-nums}.meta article:last-child strong{color:var(--rust)}
+.workspace{display:grid;grid-template-columns:minmax(270px,29%) minmax(0,1fr);align-items:start;gap:16px}.sheet{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}.tools{padding:14px}.tools input{width:100%}.tools select{font-size:13px;padding:7px 5px;flex:1}.nav{border-bottom:1px solid var(--line);padding:0 15px;gap:18px}.nav button{border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--quiet);padding:13px 0;background:transparent;font-weight:600}.nav .selected{color:var(--dark);border-color:#bc683d}#list{max-height:68vh;overflow:auto}.item{padding:13px 16px;display:block;width:100%;text-align:left;border:none;border-top:1px solid #e7ece9;border-radius:0;overflow-wrap:anywhere}.item:hover{background:#f4f9f6}.item.active{background:#eaf3ed;box-shadow:inset 4px 0 #277464}.item b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:5px 0 2px}.pad{padding:20px}.pad h2{font-size:20px;overflow-wrap:anywhere}.pad h3{font-size:14px;margin:17px 0 7px}.note{background:#fff6ed;color:#874224;border-left:3px solid #c0774a;padding:8px 12px;margin:12px 0;overflow-wrap:anywhere}.quote{background:#f3f6f4;padding:14px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:8px 9px;text-align:left;max-width:320px;overflow-wrap:anywhere;min-width:54px}th{background:#f2f5f2;color:#506b65;white-space:nowrap}td b{color:#174f47}td .tag{white-space:nowrap}tr.pick{background:#fff3e6}textarea{width:100%;resize:vertical;display:block;margin-top:10px}details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}summary{font-weight:600;cursor:pointer}details p,details .scroll{margin:9px 0}#detail .row button{padding:4px 10px}.preview{position:relative;margin-top:12px;max-width:960px;border:1px solid var(--line)}.preview img{width:100%;display:block}.box{position:absolute;outline:2px solid #e47c3d;background:#ffa25318;pointer-events:none}footer{font-size:12px;color:var(--quiet);padding:18px 0}.empty{padding:22px;color:var(--quiet)}#msg{font-size:12px;color:#feebc7}
+@media(max-width:840px){.workspace{grid-template-columns:1fr}.meta{grid-template-columns:repeat(2,1fr);gap:8px}.meta article{padding:8px 13px}.meta strong{font-size:22px}#list{max-height:26vh}.pad{padding:14px}header span{display:none}header b{font-size:19px}header button{font-size:12px;padding:6px 9px}.nav{gap:14px}.title h1{font-size:19px}.title{margin-bottom:12px}main{margin-top:15px}.tools{padding:9px}.item{padding:8px 13px}}
+</style></head>
+<body>
+<header><svg viewBox="0 0 34 38" fill="none" stroke="#ecaa79" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 12 17 3 31 12 31 27 17 35 3 27Z M3 12 17 21 31 12M17 21V35 M10 8 24 17 24 25"/></svg><b>OreRead</b><span>文献复核</span><div class="spacer"></div><div id="msg" role="status"></div><button id="load">导入批注</button><button id="save" class="solid">保存批注</button><input type="file" id="file" hidden accept=".json"></header>
+<main><div class="title"><div><h1 id="name"></h1><p id="meta" class="muted"></p></div><div class="spacer"></div><span class="tag alert">待人工核对 · 未入库</span></div>
+<section class="meta" id="stats"></section>
+<div class="workspace">
+<aside class="sheet"><div class="nav"><button id="records" class="selected">候选记录</button><button id="issues">漏提与提示</button><button id="tables">原表分列</button></div>
+<div class="tools"><input id="search" type="search" aria-label="搜索" placeholder="搜索产品、元素、原文或页码"><select id="category" aria-label="记录类型"><option value="">全部类型</option></select><select id="progress" aria-label="批注进度"><option value="">全部进度</option><option>待核</option><option>已查看</option><option>存疑</option><option>排除</option></select></div>
+<div id="list"></div></aside>
+<section class="sheet pad" id="detail"></section></div>
+<footer>批注只保留在本页内存中，关闭前请保存为独立文件。批注仅记录复核进度，不会修改原文、解析结果或训练权限。<br><span id="hash" class="mono"></span></footer>
+</main>
+<script type="application/json" id="dataset">__REVIEW_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), D=JSON.parse($("dataset").textContent), S=D.source;
+const esc=x=>String(x??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const states=["待核","已查看","存疑","排除"], n=x=>x==null?"—":x;
+let tab="records", chosen=0, selection=[], notes={}, dirty=false;
+$("name").textContent=S.file;$("meta").textContent="物理页 "+S.pages[0]+"–"+S.pages.at(-1)+" / 共 "+S.total_pages+" 页　 · 　OreRead "+D.version;
+$("hash").textContent="SHA256  "+S.sha256;
+Object.entries(D.kinds).forEach(([k,v])=>$("category").add(new Option(v,k)));
+function stats(){
+const count=k=>D.records.filter(r=>r.kind===k).length;
+$("stats").innerHTML=[["产品指标",count("product")],["不完整指标",count("partial")],["药剂记录",count("reagent")],["条件表与文段",count("process")+count("text")+count("table")+count("figure")]].map(([k,x])=>'<article><small>'+k+'</small><strong>'+x+'</strong></article>').join("");
+}
+function label(r){
+if(tab==="tables")return (r.printed_table?"表 "+r.printed_table:"页内表 "+r.index)+" · "+r.row_count+" 行";
+if(tab==="issues")return r.reason;
+const v=r.values, loc=D.provenance[r.id];
+if(r.kind==="product"||r.kind==="partial")return v.product+" · "+v.element+"  "+n(v.grade)+" "+(r.units.grade||"");
+if(r.kind==="reagent")return (v.stage||"阶段待核")+" · "+v.reagent+"  "+n(v.value)+" "+r.units.value;
+return (loc.number?D.kinds[r.kind]+" "+loc.number+" · ":"")+(v.sample?"样品 "+v.sample+" · ":"")+loc.quote.slice(0,60)
+}
+function list(){
+$("list").innerHTML=selection.map((r,i)=>{
+let sub=tab==="records"?D.kinds[r.kind]:tab==="tables"?"原表分列":(r.table?"页内表 "+r.table:"页面提示");
+let status=r.id?notes[r.id]?.status||"待核":"";
+return '<button class="item '+(chosen===i?"active":"")+'" data-i="'+i+'"><div class="row"><small>p. '+r.page+'　'+sub+'</small><span class="spacer"></span><small>'+esc(status)+'</small></div><b>'+esc(label(r))+'</b></button>'}).join("")||'<p class="empty">无匹配项</p>';
+}
+function refresh(){
+const q=$("search").value.trim().toLowerCase(),cat=$("category").value,stat=$("progress").value;
+selection=D[tab].filter(r=> (!q||String(r.page)===q||JSON.stringify([r,D.provenance[r.id]?.quote,notes[r.id]]).toLowerCase().includes(q)) &&
+(tab!=="records"||(!cat||cat===r.kind)&&(!stat||stat===(notes[r.id]?.status||"待核"))));
+chosen=0;list();detail();$("list").scrollTop=0;
+}
+function grid(t,sel){
+return '<div class="scroll"><table><thead><tr><th>行</th>'+t.rows[0].map((_,i)=>'<th>列 '+(i+1)+'</th>').join("")+'</tr></thead><tbody>'+t.rows.map((row,i)=>'<tr class="'+(sel===i+1?"pick":"")+'"><td>'+(i+1)+'</td>'+row.map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+}
+function detail(){
+const r=selection[chosen];
+if(!r){$("detail").innerHTML='<p class="empty">当前没有可显示的记录。请调整筛选条件，或查看漏提与提示。</p>';return}
+let loc=D.provenance[r.id]||r, c=D.confidence[r.id], page=r.page;
+let body='<div class="row"><span class="tag">第 '+page+' 页</span><small>'+(chosen+1)+' / '+selection.length+'</small><div class="spacer"></div><button id="prev" '+(chosen===0?"disabled":"")+'>上一条</button><button id="next" '+(chosen+1>=selection.length?"disabled":"")+'>下一条</button></div><h2 style="margin-top:10px">'+esc(label(r))+'</h2>';
+if(r.id){
+let where=loc.table?"页内表 "+loc.table+" · 印刷表号 "+n(loc.printed_table)+" · 第 "+loc.row+" 行":"文字层第 "+loc.line+" 行";
+body+='<div class="muted">'+esc(where)+'</div>';
+if(c.flags.length)body+='<div class="note">'+c.flags.map(f=>esc(D.reasons[f]||f)).join("　·　")+'</div>';
+body+='<h3>字段与证据</h3><div class="scroll"><table><thead><tr><th>字段</th><th>结果</th><th>原文 / 表头</th><th>位置</th><th>依据</th></tr></thead><tbody>';
+for(const [k,v] of Object.entries(r.values)){
+let f=loc.fields[k], unit=r.units[k], name=D.labels[k.split(".")[0]]||k.replace("condition.","");
+let value=(f.qualifier||"")+(k==="basis"?D.basis[v]:n(v))+(unit&&unit!=="1"?" "+unit:"")+(f.reference?" vs "+f.reference:"");
+let evidence=(f.header?f.header+" · ":"")+(f.raw??"—");
+body+="<tr><td>"+esc(name)+((f.element||f.solute)?" · "+esc(f.element||f.solute):"")+"</td><td><b>"+esc(value)+"</b></td><td>"+esc(evidence)+"</td><td>"+(f.column?f.row+" 行 "+f.column+" 列":"第 "+(loc.line||loc.row)+" 行")+'</td><td><span class="tag '+(["missing","low"].includes(c.fields[k])?"alert":"")+'">'+D.states[c.fields[k]]+"</span></td></tr>";
+}
+body+='</tbody></table></div><h3>原文片段</h3><div class="quote">'+esc(loc.quote)+'</div>';
+body+='<div class="row" style="margin-top:13px"><b>我的批注</b><div class="spacer"></div><select aria-label="记录状态" id="status">'+states.map(s=>'<option '+((notes[r.id]?.status||"待核")===s?"selected":"")+'>'+s+"</option>").join("")+"</select></div><textarea id='comment' rows='2' maxlength='3000' placeholder='记录需回查的条件、原文口径或修正理由'></textarea>";
+}
+let t=tab==="tables"?r:D.tables.find(t=>t.page===page&&t.index===loc.table);
+if(t)body+='<details '+(tab!=="records"?"open":"")+'><summary>原表分列 · '+esc(t.caption||"表号待核")+'</summary>'+grid(t,loc.row)+'</details>';
+let image=D.images[page];
+if(image){
+let box=t?.bbox, rect=box?'<div class="box" style="left:'+100*box[0]/image.width+'%;top:'+100*box[1]/image.height+'%;width:'+100*(box[2]-box[0])/image.width+'%;height:'+100*(box[3]-box[1])/image.height+'%"></div>':"";
+body+='<details><summary>查看第 '+page+' 页原图</summary><div class="preview"><img alt="原页预览" src="data:image/jpeg;base64,'+image.data+'">'+rect+'</div></details>';
+}else body+='<p class="muted" style="margin-top:14px">请在原 PDF 第 '+page+' 页核对。当前文件未附此页预览。</p>';
+if(r.id)body+='<p class="mono muted" style="margin-top:14px">'+esc(r.id)+'</p>';
+$("detail").innerHTML=body;$("prev").onclick=()=>choose(chosen-1);$("next").onclick=()=>choose(chosen+1);
+if(r.id){
+$("comment").value=notes[r.id]?.comment||"";
+function update(){notes[r.id]={status:$("status").value,comment:$("comment").value};dirty=true;$("msg").textContent="批注未保存";list()}
+$("comment").oninput=update;$("status").onchange=update;
+}
+}
+function choose(i){chosen=i;list();detail();const node=$("list").children[i];if(node)node.scrollIntoView({block:"nearest"})}
+$("list").onclick=e=>{let b=e.target.closest("[data-i]");if(b)choose(Number(b.dataset.i))};
+for(const t of ["records","tables","issues"])$(t).onclick=()=>{ $(tab).className="";tab=t;$(t).className="selected";$("category").hidden=$("progress").hidden=t!=="records";$("search").value="";refresh()};
+$("search").oninput=refresh;$("category").onchange=refresh;$("progress").onchange=refresh;
+$("save").onclick=()=>{let a=document.createElement("a"),url=URL.createObjectURL(new Blob([JSON.stringify({schema:"oreread.notes/1",sha256:S.sha256,version:D.version,notes,training_allowed:false},null,2)],{type:"application/json"}));a.href=url;a.download="OreRead-notes-"+S.sha256.slice(0,12)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);dirty=false;$("msg").textContent="已请求下载，请核对文件"};
+$("load").onclick=()=>$("file").click();
+$("file").onchange=async e=>{try{let file=e.target.files[0];if(!file)return;if(file.size>10000000)throw Error();let j=JSON.parse(await file.text());
+if(j.schema!=="oreread.notes/1"||j.sha256!==S.sha256||j.version!==D.version||!j.notes||Array.isArray(j.notes)||typeof j.notes!=="object")throw Error();
+for(const [id,v] of Object.entries(j.notes))if(!Object.hasOwn(D.provenance,id)||!states.includes(v.status)||typeof v.comment!=="string"||v.comment.length>3000)throw Error();
+if(dirty&&!confirm("导入将替换当前未保存的批注。继续吗？"))return;notes=j.notes;dirty=false;$("msg").textContent="批注已导入";refresh()
+}catch{alert("批注格式、版本或原文编号不符。现有批注已保留。")}finally{e.target.value=""}};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=""}};
+stats();refresh();
+</script></body></html>

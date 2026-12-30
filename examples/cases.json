@@ -1,0 +1,247 @@
+{
+  "metal_balance": {
+    "run": "A",
+    "stage": "单次试验",
+    "analyte": "Cu",
+    "feed_grade": {
+      "value": 2,
+      "unit": "%",
+      "source": "合成试验 A / 表 1"
+    },
+    "complete": true,
+    "products": [
+      {
+        "name": "铜精矿",
+        "yield_pct": {
+          "value": 10,
+          "unit": "%",
+          "source": "合成试验 A / 表 1"
+        },
+        "grade": {
+          "value": 180000,
+          "unit": "g/t",
+          "source": "合成试验 A / 表 1"
+        },
+        "reported": {
+          "value": 90,
+          "unit": "%",
+          "source": "合成试验 A / 表 1"
+        }
+      },
+      {
+        "name": "尾矿",
+        "yield_pct": {
+          "value": 90,
+          "unit": "%",
+          "source": "合成试验 A / 表 1"
+        },
+        "grade": {
+          "value": 0.2222222222222222,
+          "unit": "%",
+          "source": "合成试验 A / 表 1"
+        }
+      }
+    ]
+  },
+  "residue_leaching": {
+    "run": "A",
+    "stage": "单次试验",
+    "analyte": "Cu",
+    "feed_mass": {
+      "value": 1,
+      "unit": "kg",
+      "source": "合成试验 A / 表 1"
+    },
+    "feed_grade": {
+      "value": 2,
+      "unit": "%",
+      "source": "合成试验 A / 表 1"
+    },
+    "residue_mass": {
+      "value": 800,
+      "unit": "g",
+      "source": "合成试验 A / 表 1"
+    },
+    "residue_grade": {
+      "value": 0.5,
+      "unit": "%",
+      "source": "合成试验 A / 表 1"
+    }
+  },
+  "solution_decrease": {
+    "run": "A",
+    "stage": "单次试验",
+    "analyte": "Cu",
+    "initial_concentration": {
+      "value": 2,
+      "unit": "g/L",
+      "source": "合成试验 A / 表 1"
+    },
+    "initial_volume": {
+      "value": 1,
+      "unit": "L",
+      "source": "合成试验 A / 表 1"
+    },
+    "final_concentration": {
+      "value": 500,
+      "unit": "mg/L",
+      "source": "合成试验 A / 表 1"
+    },
+    "final_volume": {
+      "value": 800,
+      "unit": "mL",
+      "source": "合成试验 A / 表 1"
+    }
+  },
+  "cathode_recovery": {
+    "run": "A",
+    "stage": "单次试验",
+    "analyte": "Cu",
+    "deposit": {
+      "value": 2,
+      "unit": "g",
+      "source": "合成试验 A / 表 1"
+    },
+    "purity": {
+      "value": 80,
+      "unit": "%",
+      "source": "合成试验 A / 表 1"
+    },
+    "initial_concentration": {
+      "value": 2,
+      "unit": "g/L",
+      "source": "合成试验 A / 表 1"
+    },
+    "initial_volume": {
+      "value": 1,
+      "unit": "L",
+      "source": "合成试验 A / 表 1"
+    }
+  },
+  "current_efficiency": {
+    "run": "A",
+    "stage": "单次试验",
+    "analyte": "Cu",
+    "deposit": {
+      "value": 2,
+      "unit": "g",
+      "source": "合成试验 A / 表 1"
+    },
+    "purity": {
+      "value": 80,
+      "unit": "%",
+      "source": "合成试验 A / 表 1"
+    },
+    "molar_mass": {
+      "value": 63.546,
+      "unit": "g/mol",
+      "source": "合成试验 A / 表 1"
+    },
+    "electrons": 2,
+    "electrons_source": "合成示例 Cu(II) → Cu",
+    "segments": [
+      {
+        "current": {
+          "value": 2,
+          "unit": "A",
+          "source": "合成试验 A / 表 1"
+        },
+        "duration": {
+          "value": 30,
+          "unit": "min",
+          "source": "合成试验 A / 表 1"
+        }
+      },
+      {
+        "current": {
+          "value": 1000,
+          "unit": "mA",
+          "source": "合成试验 A / 表 1"
+        },
+        "duration": {
+          "value": 1800,
+          "unit": "s",
+          "source": "合成试验 A / 表 1"
+        }
+      }
+    ]
+  },
+  "specific_energy": {
+    "run": "A",
+    "stage": "单次试验",
+    "analyte": "Cu",
+    "deposit": {
+      "value": 2,
+      "unit": "g",
+      "source": "合成试验 A / 表 1"
+    },
+    "purity": {
+      "value": 80,
+      "unit": "%",
+      "source": "合成试验 A / 表 1"
+    },
+    "segments": [
+      {
+        "current": {
+          "value": 2,
+          "unit": "A",
+          "source": "合成试验 A / 表 1"
+        },
+        "voltage": {
+          "value": 4,
+          "unit": "V",
+          "source": "合成试验 A / 表 1"
+        },
+        "duration": {
+          "value": 0.5,
+          "unit": "h",
+          "source": "合成试验 A / 表 1"
+        }
+      },
+      {
+        "current": {
+          "value": 1000,
+          "unit": "mA",
+          "source": "合成试验 A / 表 1"
+        },
+        "voltage": {
+          "value": 2000,
+          "unit": "mV",
+          "source": "合成试验 A / 表 1"
+        },
+        "duration": {
+          "value": 30,
+          "unit": "min",
+          "source": "合成试验 A / 表 1"
+        }
+      }
+    ]
+  },
+  "check_oreread_row": {
+    "row": {
+      "schema": "oreread.evidence/1",
+      "id": "demo-1",
+      "source": "合成试验 A",
+      "table": "表 1",
+      "analyte": "Cu",
+      "product": "铜精矿",
+      "condition": "闭路浮选",
+      "basis": "表内给矿",
+      "process": "浮选",
+      "training_allowed": false,
+      "metrics": {
+        "feed_grade": "2.0",
+        "grade": "18.0",
+        "yield_pct": "10",
+        "recovery_pct": "90.1"
+      },
+      "locator": {
+        "feed_grade": "表1 / feed_grade",
+        "grade": "表1 / grade",
+        "yield_pct": "表1 / yield_pct",
+        "recovery_pct": "表1 / recovery_pct"
+      }
+    },
+    "same_grade_unit": true
+  }
+}
