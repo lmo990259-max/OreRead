@@ -9,10 +9,19 @@ import pdfplumber
 from . import __version__
 from .documents import Library, MAX_PAGES
 from .extraction import clean
+from .dose_columns import dose_column
 
 SCHEMA="oreread.review/1"
 POLICY=dict(review_required=True, training_allowed=False)
 FLAGS={
+    "unit_note":"品位单位来自表下编号脚注，请回看原页核对",
+    "stage_pairs":"按成对产品之间的横线定位共享电流。仅使用作业产率和作业回收率，请回查原表",
+    "missing_yield":"原表是试验响应记录，未提供独立产品产率，不能用于金属平衡",
+    "header_typo":"原表品位组标题疑似拼写错误，请交叉核对组分和原始单位",
+    "product_from_header":"同一产品名称见产率、品位和回收率表头",
+    "dual_recovery":"作业产率只配作业回收率，对原矿回收率单独保留",
+    "continued_header":"仅沿用上一物理页的表头，需同时核对两页的列界、单位和试验条件",
+    "dose_column":"药剂、阶段和单位依据用量列表头，请对照数据行复核",
     "grouped_condition":"按分组横线和行位还原居中条件，请对照分组框复核",
     "abbreviated_efficiency":"CE 缩写需结合电化学表注核实，不能直接认定为电流效率",
     "cycle_summary":"多个循环的统计值，需核对循环范围",
@@ -54,8 +63,10 @@ def page_records(page,digest):
     issues=[]
     def issue(reason,table=None,row=None):
         issues.append(dict(page=num,table=table,row=row,reason=reason))
+    # Adding a prior header changes which records exist. Do not alias IDs from a page-only read.
+    stream = "c" if any(t.get("header_source") for t in page.get("tables",[])) else "r"
     def add(kind,values,units,locator,fields,flags,weak=()):
-        key=f"{digest[:16]}-p{num:04d}-r{len(records)+1:04d}"
+        key=f"{digest[:16]}-p{num:04d}-{stream}{len(records)+1:04d}"
         rec=dict(id=key,page=num,kind=kind,values=values,units=units,**POLICY)
         records.append(rec)
         prov[key]=dict(page=num,**locator,fields=fields)
@@ -117,9 +128,38 @@ def page_records(page,digest):
                     fields[label]=dict(row=i,column=c,raw=cell(i,c))
                     if c:
                         fields[label]["header"]=h["labels"][c-1]
+                if t.get("stage_sources"):
+                    flags.append("stage_pairs")
+                    loc["stage_source"]=t["stage_sources"][str(i)]
+                if t.get("unit_note") and x["unit"]=="g/t":
+                    fields["grade"]["unit_note"]=t["unit_note"]
+                    flags.append("unit_note")
+                if x.get("product_from_header"):
+                    flags.append("product_from_header")
+                    fields["product"].update(row=h["row"],raw=cell(h["row"],x["product_column"]),derived=True)
+                if x.get("header_typo"):
+                    flags.append("header_typo")
+                    weak.add("grade")
+                if "overall_column" in x:
+                    flags.append("dual_recovery")
+                    col=x["overall_column"]
+                    values["overall_recovery_pct"]=x["overall_recovery_pct"]
+                    units["overall_recovery_pct"]="%"
+                    fields["overall_recovery_pct"]=dict(row=i,column=col,raw=cell(i,col),header=h["labels"][col-1])
+                    if t["method"]!="grid":
+                        weak.add("overall_recovery_pct")
                 for label,col in (("basis","recovery_column"),("element","grade_column")):
                     c=x[col] or x["recovery_column"]
                     fields[label]=dict(row=h["row"],column=c,raw=h["labels"][c-1] if c else None,derived=True)
+                if "header_page" in x:
+                    loc["header_page"] = x["header_page"]
+                    loc["header_bbox"] = t["header_source"]["bbox"]
+                    loc["header_table"] = t["header_source"]["table"]
+                    flags.append("continued_header")
+                    for k in ("element","basis"):
+                        fields[k]["page"] = x["header_page"]
+                    for k in ("product","grade","recovery_pct","yield_pct"):
+                        fields[k]["header_page"] = x["header_page"]
                 if x["basis"]=="unspecified":
                     flags.append("unknown_basis")
                     weak.add("basis")
@@ -137,6 +177,18 @@ def page_records(page,digest):
                     ref=x["condition_sources"][name]
                     values[k]=v
                     fields[k]=dict(**ref,raw=cell(ref["row"],ref["column"]))
+                    if t.get("method")=="column_products" and name.endswith("/%"):
+                        units[k]="%"
+                    if t.get("stage_sources"):
+                        fields[k].update(derived=True,bbox=loc["stage_source"]["bbox"])
+                        if name=="Current/A":
+                            units[k]="A"
+                    dose = dose_column(name)
+                    if dose:
+                        units[k] = dose.unit
+                        fields[k].update(header=name, header_row=h["row"])
+                    if "header_page" in x:
+                        fields[k]["header_page"] = x["header_page"]
                     if t["method"]=="ruled_groups":
                         fields[k].update(derived=True,**t["condition_sources"][v])
                     if ref["row"]!=i:
@@ -158,7 +210,28 @@ def page_records(page,digest):
             flags.append("qualified_value")
         if x["part"]:
             fields["stage"]["derived"]=True
-        add("reagent",values,{"value":x["unit"]},dict(line=x["line"],quote=quote),
+        locator = dict(line=x["line"], quote=quote)
+        if x.get("method"):
+            locator["method"] = x["method"]
+        if x.get("table"):
+            locator.update({k:x[k] for k in ("table","row","printed_table","caption","bbox")})
+            for k in ("value","reagent"):
+                fields[k].update(row=x["row"], column=x["column"], derived=True)
+            if x["method"] == "dose_column":
+                fields["reagent"]["row"] = x["header_row"]
+                if x["stage"]:
+                    fields["stage"].update(row=x["header_row"],column=x["column"],derived=True)
+                if "header_page" in x:
+                    locator["header_page"] = x["header_page"]
+                    fields["reagent"]["page"] = x["header_page"]
+                    fields["value"]["header_page"] = x["header_page"]
+                    if x["stage"]:
+                        fields["stage"]["page"] = x["header_page"]
+                    flags.append("continued_header")
+                flags.append("dose_column")
+            else:
+                flags.append("grouped_condition")
+        add("reagent",values,{"value":x["unit"]},locator,
             fields,flags,["value"] if "qualified_value" in flags else [])
     for x in page.get("passages",[]):
         flags=list(x["flags"])
@@ -220,7 +293,8 @@ def collect(path, start=1, end=None, *, previews=False, progress=None):
                     progress(num,stop)
                 entry=dict(page=num,warnings=[])
                 try:
-                    Library.process(page,entry,"evidence")
+                    previous = pdf.pages[num-2] if num > start else None
+                    Library.process(page,entry,"evidence",previous=previous)
                     chunk=page_records(entry,digest)
                 except Exception as exc:
                     result["issues"].append(dict(page=num,table=None,row=None,

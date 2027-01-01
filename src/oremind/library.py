@@ -12,6 +12,8 @@ from oreread.documents import Library, MAX_BYTES, MAX_PAGES
 from oreread.review import page_records
 from orecalc.engine import rounding_range
 from .bridge import Selection, link_products
+from .knowledge import INDEX_VERSION, interpret, scan, lookup
+from . import __version__
 
 RENDER_LOCK=RLock()
 
@@ -27,6 +29,8 @@ class LibraryIndex:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS papers(
               id TEXT PRIMARY KEY,name TEXT,title TEXT,author TEXT,total INTEGER,created TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS knowledge(
+              doc TEXT PRIMARY KEY,version TEXT NOT NULL,payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS pages(
               doc TEXT,page INTEGER,text TEXT,payload TEXT,PRIMARY KEY(doc,page));
             """)
@@ -111,18 +115,59 @@ class LibraryIndex:
             if not row:
                 raise ValueError("物理页码超出范围")
             if row["payload"] and not refresh:
-                return json.loads(row["payload"])
+                cached=json.loads(row["payload"])
+                if cached.get("engine")==__version__:
+                    return cached
             with pdfplumber.open(io.BytesIO(raw)) as pdf:
                 p=pdf.pages[num-1]
                 entry=dict(page=num,warnings=[])
-                Library.process(p,entry,"evidence")
+                Library.process(p,entry,"evidence",previous=pdf.pages[num-2] if num > 1 else None)
                 data=page_records(entry,key)
                 data.update(page=num,id=key,width=p.width,height=p.height,text=row["text"][:14000],
                             tables=entry.get("tables",[]),warnings=entry["warnings"],
-                            schema="oremind.page/1",training_allowed=False,review_required=True)
+                            schema="oremind.page/1",engine=__version__,training_allowed=False,review_required=True)
                 db.execute("UPDATE pages SET payload=? WHERE doc=? AND page=?",
                            (json.dumps(data,ensure_ascii=False),key,num))
                 return data
+
+    def evidence_index(self, key):
+        version = __version__ + "/" + INDEX_VERSION
+        with self.lock, self.db() as db:
+            row = db.execute("SELECT name FROM papers WHERE id=?", (key,)).fetchone()
+            if not row:
+                raise ValueError("请选择本机文献库内的 PDF。")
+            raw = self.snapshot(key)
+            cached = db.execute("SELECT payload FROM knowledge WHERE doc=? AND version=?",
+                                (key, version)).fetchone()
+            if cached:
+                return row["name"], json.loads(cached["payload"])
+            result = scan(raw)
+            db.execute("INSERT OR REPLACE INTO knowledge VALUES(?,?,?)",
+                       (key, version, json.dumps(result, ensure_ascii=False)))
+            return row["name"], result
+
+    def knowledge(self, request):
+        interpret(request)
+        if len(set(request.docs)) != len(request.docs):
+            raise ValueError("请勿重复选择文献。")
+        return lookup((self.evidence_index(key) for key in request.docs), request)
+
+    def spreadsheet(self, key):
+        from oreread.export import workbook
+        from oreread.review import collect
+
+        with self.db() as db:
+            row = db.execute("SELECT name FROM papers WHERE id=?", (key,)).fetchone()
+        if not row:
+            raise ValueError("文献不在当前库中。")
+        # collect uses one checked snapshot. Reject changed bytes before returning a workbook.
+        data = collect(self.base / (key + ".pdf"))
+        if data["source"]["sha256"] != key:
+            raise ValueError("原件已变化，无法导出。")
+        data["source"]["file"] = row["name"]
+        stream = io.BytesIO()
+        workbook(data, stream)
+        return stream.getvalue()
 
     def compare(self,pages):
         """Keep each page, condition, basis and unit independent. No imputation or pooling."""

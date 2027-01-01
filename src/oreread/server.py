@@ -54,14 +54,14 @@ def register_read(app, directory: Path, *, library_factory=Library):
 
     @app.tool(annotations=READ_ONLY)
     def extract_reagents(file: FileName, start_page: Start = 1, page_count: Count = 3) -> dict[str, Any]:
-        """Experimental. Locate named reagent doses in text and return stage and evidence.
+        """Experimental. Locate named doses in text and supported grouped tables or explicit dose columns.
         A missing stage means unknown. Do not sum ambiguous or partial evidence."""
         return review(library.read(file, start_page, page_count, "reagents"))
 
     @app.tool(annotations=READ_ONLY)
     def extract_experiments(file: FileName, start_page: Start = 1, page_count: Count = 3) -> dict[str, Any]:
         """Return product links, partial links, issues and supported process-condition rows.
-        Check source units, group and scope. Return no inferred cross-page associations."""
+        Check source units and scope. Only a verified header may cross adjacent pages in the range."""
         return review(library.read(file, start_page, page_count, "experiments"))
 
     @app.tool(annotations=READ_ONLY)
@@ -72,10 +72,13 @@ def register_read(app, directory: Path, *, library_factory=Library):
 
     @app.tool(annotations=READ_ONLY)
     def review_evidence(file: FileName, page: Start = 1, start_record: Start = 1,
-                        limit: Annotated[int, Field(ge=1,le=30,strict=True)] = 12) -> dict[str, Any]:
+                        limit: Annotated[int, Field(ge=1,le=30,strict=True)] = 12,
+                        include_previous_header: Annotated[bool, Field(strict=True)] = False) -> dict[str, Any]:
         """Return one physical page of candidates with per-field evidence and uncertainty.
+        For numbered continuations, set include_previous_header only with the prior page in scope.
         Follow next_record on the SAME page. Review the original PDF before using any numbers."""
-        data=library.read(file,page,1,"evidence")
+        options = {"include_previous_header":True} if include_previous_header else {}
+        data=library.read(file,page,1,"evidence",**options)
         full=page_records(data["pages"][0],data["sha256"])
         total=len(full["records"])
         if start_record>max(1,total):

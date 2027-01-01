@@ -1,6 +1,6 @@
 # 湿法和电化学表格
 
-OreMind 中的 OreRead 模块保留 0.2.0b3 的九个 MCP 工具和 CLI。使用 extract_experiments 读条件行，review_evidence 查逐列依据。离线复核页和工作表沿用相同数据。没有调用模型或向量库。
+OreMind 中的 OreRead 模块版本为 0.2.0b6，保留九个 MCP 工具和 CLI。使用 extract_experiments 读条件行，review_evidence 查逐列依据。离线复核页和工作表沿用相同数据。没有调用模型或向量库。
 
 ## 字段及解释
 

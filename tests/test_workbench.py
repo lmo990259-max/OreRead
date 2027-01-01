@@ -12,12 +12,12 @@ BASE = Path(__file__).resolve().parents[1]
 SAMPLE = (BASE/"examples/OreRead-demo.pdf").read_bytes()
 
 
-def grouped(broken=False):
+def grouped(broken=False, label="Dose", caption="Product study"):
     f=io.BytesIO()
     c=canvas.Canvas(f,pagesize=(600,480))
     c.setTitle("Synthetic multi-element test")
     c.setFont("Helvetica",10)
-    c.drawString(30,452,"Table 3. Product study")
+    c.drawString(30,452,"Table 3. "+caption)
     def row(y, texts, xs):
         for x,t in zip(xs,texts):
             c.drawCentredString(x,y,t)
@@ -28,7 +28,7 @@ def grouped(broken=False):
     c.line(30,400,570,400)
     for i in range(2):
         top=400-69*i
-        row(top-35,["Dose "+str(15+10*i)+" g/t"],[74])
+        row(top-35,[label+" "+str(15+10*i)+" g/t"],[74])
         for j,values in enumerate([
             ["Concentrate","20.0","8.0","4.0","80.0","40.0"],
             ["Tailing","80.0","0.5","1.5","20.0","60.0"],

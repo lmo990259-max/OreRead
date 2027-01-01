@@ -2,15 +2,19 @@
 import hashlib
 import io
 import os
+import re
 from pathlib import Path, PureWindowsPath
 import stat
 
 import pdfplumber
 
 from .extraction import doses, analyze
+from .quantities import table_doses
+from .dose_columns import grid_doses
 from .passages import passages
 from .process import process_table
 from .grids import tables
+from .continuation import attach_header
 
 MAX_BYTES = 40 * 1024 * 1024
 MAX_PAGES = 400
@@ -46,7 +50,7 @@ class Library:
             raise ValueError("PDF 文件头无效或文件过大")
         return data
 
-    def read(self, file, start_page, page_count, mode):
+    def read(self, file, start_page, page_count, mode, *, include_previous_header=False):
         if start_page < 1 or not 1 <= page_count <= 5:
             raise ValueError("起始页从 1 开始，每次查看 1 至 5 页")
         data = self.snapshot(file)
@@ -60,7 +64,10 @@ class Library:
                 for page in pdf.pages[start_page-1:stop]:
                     entry = dict(page=page.page_number, warnings=[])
                     try:
-                        self.process(page, entry, mode)
+                        within = page.page_number > start_page
+                        lookback = include_previous_header and page.page_number > 1
+                        previous = pdf.pages[page.page_number-2] if within or lookback else None
+                        self.process(page, entry, mode, previous=previous)
                     except Exception:
                         entry["warnings"].append("本页处理失败，请直接核对原页")
                     result.append(entry)
@@ -74,7 +81,7 @@ class Library:
                     metadata=meta, pages=result, next_page=stop+1 if stop < n else None)
 
     @staticmethod
-    def process(page, entry, mode):
+    def process(page, entry, mode, *, previous=None):
         text = page.extract_text() or ""
         notes = entry["warnings"]
         if not text.strip():
@@ -96,16 +103,49 @@ class Library:
                 return
         if mode in ("reagents", "summary", "evidence"):
             items = doses(text)
+            # Some embedded fonts collapse English word spaces at PDF defaults.
+            # Only recover explicitly labelled dosage statements on a second pass.
+            if "dosage" in text.casefold() or "dose" in text.casefold():
+                try:
+                    tighter = (page.extract_text(x_tolerance=1) or "")[:MAX_TEXT]
+                    if tighter != text:
+                        seen = {(x["reagent"], x["value"], x["unit"]) for x in items}
+                        for x in doses(tighter):
+                            if ((x["reagent"], x["value"], x["unit"]) not in seen
+                                    and re.search(r"\b(?:dosage|dose)\b", x["evidence"], re.I)):
+                                items.append(dict(x, method="text_tight"))
+                except Exception:
+                    notes.append("未能按较窄字距复查英文加药语句。")
+        from .observations import measured, proportions
+        found = tables(page)
+        if proportions(text):
+            notes.append("检测到溢流与底流的比例列，需核对粒级和单位。不能将比例自动视为金属回收率。")
+        header_status = attach_header(page, found, previous, notes)
+        if mode == "evidence" and (not text.strip() or len(found)>8 or header_status is False):
+            entry["product_scope_limited"] = True
+        analyses = [analyze(t["rows"], t.get("spans", []), header_source=t.get("header_source"),
+                             summaries=t.get("summary_rows", ()), disputed=t.get("disputed_rows", ()))
+                    if mode != "tables" else None
+                    for t in found[:8]]
+        # A loose alignment cannot establish which wrapped condition belongs to a product.
+        for table,analysis in zip(found,analyses):
+            if analysis and table.get("evidence_only"):
+                analysis.update(experiments=[],partial=[],headers=[],issues=[dict(row=1,reason=table["evidence_only"])])
+            if (analysis and table["method"]=="alignment" and
+                    any(x.get("product_from_header") for x in analysis["experiments"]+analysis["partial"])):
+                analysis.update(experiments=[],partial=[],issues=[dict(row=1,reason="条件行边界不明确，仅保留原表")])
+        if mode in ("reagents", "summary", "evidence"):
+            items.extend(table_doses(found))
+            items.extend(grid_doses(found, analyses))
             entry["reagent_count"] = len(items)
-            if mode in ("reagents", "evidence"):
+            if mode != "summary":
                 entry["reagents"] = items[:50]
-                if not items and mode=="reagents":
-                    notes.append("未识别明确的药剂用量。表格或跨行信息需另查")
                 if len(items) > 50:
                     notes.append("仅显示前 50 条药剂记录")
-                if mode == "reagents":
-                    return
-        found = tables(page)
+            if mode == "reagents":
+                if not items:
+                    notes.append("未识别明确的药剂用量。表格或跨行信息需另查")
+                return
         entry["table_count"] = len(found)
         if not found:
             notes.append("未定位可信表格，不能据此判断原页没有表格")
@@ -122,8 +162,10 @@ class Library:
                                          for row in rows):
                     notes.append(f"候选表 {number} 的行、列或文本已截断")
             if mode != "tables":
-                data = analyze(rows,table.get("spans",[]))
-                process = None if data["headers"] else process_table(rows,table.get("spans",[]))
+                data = analyses[number-1]
+                process = None if data["headers"] or table.get("evidence_only") else process_table(rows,table.get("spans",[]))
+                if table["method"]=="observed_runs":
+                    process=measured(rows,table.get("caption"))
                 if process:
                     data["issues"]=process["issues"]
                     item["process_count"]=len(process["process"])
@@ -139,6 +181,8 @@ class Library:
                     item["issues"] = data["issues"][:80]
                     if len(data["partial"])>80 or len(data["issues"])>80:
                         notes.append(f"候选表 {number} 部分待核项超过 80 条，需核查原件")
+                    if len(pairs)>80 or len(data["partial"])>80:
+                        entry["product_scope_limited"] = True
                     item["experiments"] = pairs[:80]
                     if not pairs and not item.get("process"):
                         notes.append(f"候选表 {number} 未建立完整关联，请查看 extract_tables")

@@ -72,7 +72,7 @@ body+='<h3>字段与证据</h3><div class="scroll"><table><thead><tr><th>字段<
 for(const [k,v] of Object.entries(r.values)){
 let f=loc.fields[k], unit=r.units[k], name=D.labels[k.split(".")[0]]||k.replace("condition.","");
 let value=(f.qualifier||"")+(k==="basis"?D.basis[v]:n(v))+(unit&&unit!=="1"?" "+unit:"")+(f.reference?" vs "+f.reference:"");
-let evidence=(f.header?f.header+" · ":"")+(f.raw??"—");
+let evidence=(f.page?"第 "+esc(f.page)+" 页 · ":f.header_page?"表头见第 "+esc(f.header_page)+" 页 · ":"")+(f.header?f.header+" · ":"")+(f.raw??"—");
 body+="<tr><td>"+esc(name)+((f.element||f.solute)?" · "+esc(f.element||f.solute):"")+"</td><td><b>"+esc(value)+"</b></td><td>"+esc(evidence)+"</td><td>"+(f.column?f.row+" 行 "+f.column+" 列":"第 "+(loc.line||loc.row)+" 行")+'</td><td><span class="tag '+(["missing","low"].includes(c.fields[k])?"alert":"")+'">'+D.states[c.fields[k]]+"</span></td></tr>";
 }
 body+='</tbody></table></div><h3>原文片段</h3><div class="quote">'+esc(loc.quote)+'</div>';

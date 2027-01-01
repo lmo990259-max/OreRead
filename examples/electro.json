@@ -1,0 +1,149 @@
+{
+  "electro_sweep": {
+    "data": {
+      "source": "Synthetic CV / cell A / cycle 1",
+      "mode": "CV",
+      "reference": "Ag/AgCl, 3 M KCl",
+      "x_unit": "mV",
+      "y_unit": "mA",
+      "continuous": true,
+      "points": [
+        [
+          -400,
+          0
+        ],
+        [
+          -200,
+          1
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          200,
+          2
+        ],
+        [
+          400,
+          1
+        ],
+        [
+          200,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          -200,
+          -3
+        ],
+        [
+          -400,
+          -1
+        ]
+      ]
+    }
+  },
+  "electro_charge": {
+    "data": {
+      "source": "Synthetic chronoamperogram / cell B",
+      "x_unit": "s",
+      "y_unit": "mA",
+      "continuous": true,
+      "max_gap_s": 3,
+      "points": [
+        [
+          0,
+          -4
+        ],
+        [
+          2,
+          -2
+        ],
+        [
+          5,
+          4
+        ]
+      ]
+    }
+  },
+  "electro_nyquist": {
+    "data": {
+      "source": "Synthetic impedance spectrum / cell C",
+      "x_unit": "ohm",
+      "y_unit": "ohm",
+      "ordinate": "-Im",
+      "frequency_Hz": [
+        1000,
+        100,
+        10
+      ],
+      "points": [
+        [
+          2,
+          0
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          8,
+          1
+        ]
+      ]
+    }
+  },
+  "electro_review_points": {
+    "data": {
+      "sha256": "176fd4bc4053e363d8f95b2bb91043d23ee59361f318bc3676052d90abad3cbf",
+      "frame": {
+        "file": "eis.png",
+        "source": "Synthetic Nyquist diagram / examples/vision/eis.png",
+        "left": 20,
+        "right": 220,
+        "top": 20,
+        "bottom": 120,
+        "x": {
+          "start": 0,
+          "end": 20,
+          "unit": "ohm"
+        },
+        "y": {
+          "start": 0,
+          "end": 10,
+          "unit": "ohm"
+        },
+        "points": [
+          [
+            40,
+            67
+          ],
+          [
+            80,
+            39
+          ],
+          [
+            120,
+            30
+          ],
+          [
+            160,
+            39
+          ],
+          [
+            200,
+            67
+          ]
+        ]
+      },
+      "analysis": {
+        "kind": "nyquist",
+        "ordinate": "-Im"
+      }
+    }
+  }
+}

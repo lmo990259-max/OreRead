@@ -100,6 +100,16 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual({t.name for t in tools},expected)
                 self.assertEqual(len(tools),len(expected))
                 self.assertTrue(all(t.annotations.readOnlyHint and not t.annotations.openWorldHint for t in tools))
+                if "knowledge_search" in expected:
+                    args = {"files":[PDF], "question":"A组金精矿回收率"}
+                    res = await c.call_tool("knowledge_search", {"data":args})
+                    self.assertFalse(res.isError, str(res.content)[:230])
+                    self.assertIn("80.00%", res.structuredContent["answer"])
+                    self.assertFalse(res.structuredContent["training_allowed"])
+                    self.assertEqual(res.structuredContent["papers"][0]["name"], PDF)
+                    for bad in [["../"+PDF], [PDF, PDF], [], ["missing.pdf"]]:
+                        r = await c.call_tool("knowledge_search", {"data":{"files":bad}})
+                        self.assertTrue(r.isError)
                 if "bench_report" in expected:
                     report = await c.call_tool("bench_report", {})
                     self.assertFalse(report.isError)
@@ -138,6 +148,18 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                        ("verify_pdf_balance",{"data":dict(request(ids),file="../"+PDF)}),
                        ("verify_pdf_balance",{"data":dict(request(ids),record_ids=[ids[0],"wrong"])})]:
             self.assertTrue((await c.call_tool(tool,d)).isError)
+
+    async def test_knowledge_server(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            doc = base/PDF
+            shutil.copy2(BASE/"examples"/PDF, doc)
+            standalone = {"knowledge_search"}
+            await self.session(["--modules","knowledge","--root",base], standalone)
+            await self.session(["--modules","read,calc,vision,bench,knowledge","--root",base],
+                               READ|CALC|VISION|standalone|{"bench_validate","bench_report","verify_pdf_balance"})
+            self.assertEqual(list(base.iterdir()),[doc])
+            self.assertEqual(doc.read_bytes(),(BASE/"examples"/PDF).read_bytes())
 
     async def test_public_bench_server(self):
         bench={"bench_validate","bench_report"}

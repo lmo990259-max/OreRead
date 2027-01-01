@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "oremind-mcp"
-version = "0.4.0b1"
+version = "0.6.0b5"
 description = "Local mineral processing MCP for PDF evidence, metallurgical balances and calibrated chart readings"
 requires-python = ">=3.11"
 license = "MIT"

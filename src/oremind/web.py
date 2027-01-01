@@ -20,6 +20,7 @@ from orevision.core import evaluate, SCHEMAS
 from oreread.documents import MAX_BYTES
 from .bench import public_benchmark, DEMO
 from .library import LibraryIndex
+from .knowledge import KnowledgeRequest
 from . import __version__
 
 STATIC=Path(__file__).with_name("static")
@@ -94,6 +95,18 @@ def create_app(directory):
     @app.post("/api/papers/{key}/{page}/verify")
     def verify(key:str,page:int,data:ReviewRequest):
         return index.verify(key,page,data)
+
+    @app.post("/api/knowledge")
+    def knowledge(data: KnowledgeRequest):
+        return index.knowledge(data)
+
+    @app.post("/api/papers/{key}/workbook")
+    def spreadsheet(key: str):
+        if len(key) != 64 or not all(c in "0123456789abcdef" for c in key):
+            raise ValueError("文献编号无效。")
+        return Response(index.spreadsheet(key),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f'attachment; filename="OreMind-{key[:12]}.xlsx"'})
 
     @app.get("/api/search")
     def search(q:str=Query(max_length=100)):

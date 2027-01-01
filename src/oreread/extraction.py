@@ -4,6 +4,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from .quantities import quantities
+from .dose_columns import dose_column, dose_value
 
 STAGE = re.compile(r"粗选|精选|扫选|\b(?:rougher|roughing|cleaner|cleaning|scavenger|scavenging)\b", re.I)
 SKIP = re.compile(r"(?:原矿|给矿|合计|小计|总计|入选原矿|feed|totals?|subtotal|head|raw\s*ore|run.of.mine)", re.I)
@@ -49,9 +50,11 @@ def doses(text):
 
 PRODUCT = re.compile(r"产品(?:名称|名)?|products?(?:name)?|stream|产物(?:名称)?", re.I)
 SAMPLE = re.compile(r"样品(?:编号|名称)?|矿样(?:编号)?|试样(?:编号)?|sample(?:id|no\.?|name)?", re.I)
-YIELD = re.compile(r"(?:γ|产率|质量产率|(?:mass|weight)?yields?|mass|weight|wt\.?)[/,(]*%\)?", re.I)
-CONDITION = re.compile(r"试验条件|条件|试验|工艺|方案|试验方案|处理方式|药剂制度|作业|阶段|试验编号|矿物|"
-                       r"test(?:id|no\.?)?|treatment|condition|scheme|method|stage|pH|"
+YIELD = re.compile(r"(?:γ|(?:作业|质量)?产率|stageyield|(?:mass|weight)?yields?|mass|weight|wt\.?)[/,(]*%\)?", re.I)
+CONDITION = re.compile(r"(?:捕收剂|抑制剂|活化剂|起泡剂|药剂)种类|药剂体系|再磨细度|磨矿细度|"
+                       r"粒级-?\d+(?:\.\d+)?(?:mm|μm)(?:占比|含量)/%|磁场强度/\(kA·m[-−]1\)|-?\d+(?:\.\d+)?(?:mm|μm)粒级(?:占比|含量)/%|"
+                       r"试验条件|条件|试验|浮选工艺|工艺|方案|试验方案|处理方式|药剂制度|作业|阶段|试验编号|矿物|"
+                       r"Current/A|test(?:id|no\.?)?|treatment|condition|scheme|method|stage|pH|"
                        r"(?:温度|temperature|T)[/(]*°C\)?|(?:时间|time|t)[/(]*(?:min|h|s)\)?", re.I)
 METRIC = re.compile(r"(品位|回收率|grade|assay|recovery(?:rate)?|ω|ε)", re.I)
 BASIS = re.compile(r"对原矿|全流程|总回收率|overall|作业|stage", re.I)
@@ -60,6 +63,15 @@ NAMES = {"铜":"Cu", "锌":"Zn", "铅":"Pb", "铁":"Fe", "金":"Au", "银":"Ag",
          "copper":"Cu", "gold":"Au", "silver":"Ag", "lead":"Pb", "zinc":"Zn", "iron":"Fe",
          "sulfur":"S", "sulphur":"S", "fixedc":"Fixed C", "固定碳":"Fixed C"}
 SPECIES = re.compile(r"(?:[A-Z][a-z]?\d*){1,4}")
+REAGENT_ABBREVIATIONS = {"PAX", "MIBC", "SIBX", "SIPX", "SBX", "SHMP", "DDA", "SEX", "ADD"}
+
+
+def checked_layout(layout):
+    for element in list(layout.axes):
+        if element in REAGENT_ABBREVIATIONS:
+            del layout.axes[element]
+            layout.cautions.append(f"{element} 疑似药剂缩写，不关联为产品组分，原列保留")
+    return layout if layout.axes else None
 
 
 def compact(label):
@@ -97,6 +109,10 @@ class Layout:
     axes: dict = field(default_factory=dict)
     cautions: list = field(default_factory=list)
     conflicts: dict = field(default_factory=dict)
+    product_label: str | None = None
+    overall_column: int | None = None
+    centered: bool = False
+    header_typo: bool = False
 
 
 def mixed_layout(top, sub):
@@ -138,7 +154,7 @@ def mixed_layout(top, sub):
             pair["recovery"] = (ri,"%","unspecified")
         layout.headers[gi] = f"{top[2]} {sub[gi]}"
         layout.headers[ri] = f"{top[2+n]} {sub[ri]}"
-    return layout if layout.axes else None
+    return checked_layout(layout)
 
 
 def schema(headers):
@@ -155,7 +171,7 @@ def schema(headers):
             if layout.mass is not None:
                 return
             layout.mass = i
-        elif CONDITION.fullmatch(label) or SAMPLE.fullmatch(label):
+        elif CONDITION.fullmatch(label) or SAMPLE.fullmatch(label) or dose_column(label):
             if label.casefold() in (s.casefold() for s in layout.conditions):
                 return
             layout.conditions[label] = i
@@ -167,7 +183,7 @@ def schema(headers):
             pair[role] = (i, unit, basis)
         else:
             return
-    return layout if layout.axes else None
+    return checked_layout(layout)
 
 
 def value(s, unit="%"):
@@ -177,20 +193,26 @@ def value(s, unit="%"):
 
 
 def grouped(headers):
-    """Recover split % superheaders only for two identical component sets."""
-    n = (len(headers)-2)//2
-    if n < 2 or len(headers) != 2*n+2 or not PRODUCT.fullmatch(headers[0]):
+    """Map split percent headings by analyte name, keeping yield and recovery bases separate."""
+    pos = next((i for i,h in enumerate(headers) if PRODUCT.fullmatch(h)), None)
+    if pos is None or pos > 3 or len(headers) < pos+6 or not YIELD.fullmatch(headers[pos+1]):
         return
-    keys = []
-    for part, marker in [(headers[2:2+n], r"品位|grade"), (headers[2+n:], r"回收率|recovery")]:
-        if sum(len(re.findall(marker,s,re.I)) for s in part) != 1 or sum(s.count("%") for s in part)!=1:
+    n, odd = divmod(len(headers)-pos-2, 2)
+    if odd or n < 2:
+        return
+    start = pos+2
+    axes = []
+    for part, marker in [(headers[start:start+n], r"品位|grade"),
+                         (headers[start+n:], r"(?:作业|总|全流程|对原矿)?回收率|(?:stage|overall)?recovery")]:
+        labels = [m for s in part for m in re.findall(marker, s, re.I)]
+        if len(labels) != 1 or sum(s.count("%") for s in part) != 1:
             return
-        elems = [re.sub(r"[/,%()]","",re.sub(marker,"",s,flags=re.I)) for s in part]
-        if len(set(elems))!=n or not all(SPECIES.fullmatch(s) for s in elems):
+        elems = [re.sub(r"[/,%()]", "", re.sub(marker, "", s, flags=re.I)) for s in part]
+        if len(set(elems)) != n or not all(SPECIES.fullmatch(s) for s in elems):
             return
-        keys.append(elems)
-    if sorted(keys[0])==sorted(keys[1]):
-        return schema(headers[:2]+[e+"grade%" for e in keys[0]]+[e+"recovery%" for e in keys[1]])
+        axes.append((labels[0],elems))
+    if set(axes[0][1]) == set(axes[1][1]):
+        return schema(headers[:start]+[el+label+"%" for label, cols in axes for el in cols])
 
 
 def heading(row):
@@ -246,7 +268,7 @@ def resolve(rows, start):
     return None, 1
 
 
-def analyze(rows, spans=()):
+def analyze(rows, spans=(), *, header_source=None, summaries=(), disputed=()):
     """Return complete links, incomplete links, and auditable reasons for abstaining.
 
     spans explicitly identify vertically merged grid cells, using 1-based row/column.
@@ -259,11 +281,18 @@ def analyze(rows, spans=()):
     layout = None
     i = 0
     barrier = 0
+    if header_source:
+        layout, depth = resolve(header_source["rows"], 0)
+        if layout:
+            result["headers"].append(dict(row=header_source["row"], page=header_source["page"],
+                                          depth=depth, labels=layout.headers))
+    from .product_layouts import special, summary_row, missing_reason
+    first = special(rows) if not header_source else None
     while i<len(rows):
         row = rows[i]
         index = i+1
-        if heading(row):
-            layout,depth = resolve(rows,i)
+        if (i==0 and first) or heading(row):
+            layout,depth = first if i==0 and first else resolve(rows,i)
             if not layout:
                 issue(index,"表头无法唯一确定组分、指标、单位或条件列")
             else:
@@ -280,8 +309,14 @@ def analyze(rows, spans=()):
             issue(index,"行列数与表头不符")
             barrier=index
             continue
-        product = clean(row[layout.product])
-        if SKIP.fullmatch(product):
+        product = layout.product_label or clean(row[layout.product])
+        if summary_row(layout,row,product):
+            issue(index,"给矿、汇总或全量行仅保留原列，不作为独立产品")
+            barrier=index
+            continue
+        if (SKIP.fullmatch(product) or index in summaries or
+                (re.fullmatch(r"(?:给矿|原矿)\s*.{1,40}\s*\(\s*\)",product)
+                 and layout.mass is not None and float(value(row[layout.mass]) or 0)==100)):
             barrier=index
             continue
         if not product or re.fullmatch(r"[\d. %+-]+",product):
@@ -307,10 +342,26 @@ def analyze(rows, spans=()):
                             (" | ".join(f"{k}={v}" for k,v in conditions.items()) or None),
                       conditions=conditions,condition_sources=sources,product_column=layout.product+1,
                       header_row=result["headers"][-1]["row"],
+                      **({"header_page":header_source["page"]} if header_source else {}),
                       grade_column=gi+1 if gi is not None else None,
                       recovery_column=ri+1 if ri is not None else None,
                       yield_column=layout.mass+1 if layout.mass is not None else None)
+            if layout.product_label:
+                item["product_from_header"]=True
+            if layout.header_typo:
+                item["header_typo"]=True
+            if layout.overall_column is not None:
+                item["overall_column"]=layout.overall_column+1
+                item["overall_recovery_pct"]=value(row[layout.overall_column])
+                if not item["overall_recovery_pct"]:
+                    issue(index,"对原矿回收率缺失或无效，不能用作业回收率补齐")
             reasons = [f"{k}缺失" for k,v in conditions.items() if MISSING.fullmatch(v)]
+            if index in disputed:
+                reasons.append("该组产率或回收率合计异常，保留原值待复核")
+            for label, raw in conditions.items():
+                dose = dose_column(label)
+                if dose and not MISSING.fullmatch(raw) and dose_value(raw, dose) is None:
+                    reasons.append(label+"用量不明确或与列单位不符")
             for name,val,column in (("产率",y,layout.mass),("品位",g,gi),("回收率",r,ri)):
                 if name=="回收率" and element in layout.conflicts:
                     item["recovery_column"] = layout.conflicts[element]+1
@@ -328,7 +379,7 @@ def analyze(rows, spans=()):
         for row,reason in transposed_warnings(rows):
             issue(row,reason)
         if not result["issues"]:
-            issue(None,"未定位可核实的产品表头，保留原始分列")
+            issue(None,missing_reason(rows))
     return result
 
 

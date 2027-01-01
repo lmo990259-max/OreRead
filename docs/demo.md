@@ -4,6 +4,10 @@
 
 数据取自 Huxiao Xia、Xian Xie、Changtao Wang、Dongyang He、Xiong Tong、Chuandong Zhao 和 Fuxian Ping 的论文 [Research on the Flotation of High-Sulfur and Low-Copper Ore Based on Mineralogical Characteristics](https://doi.org/10.3390/min15111213)，*Minerals* 15(11), 1213 (2025)，表 7，© 2025 作者，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。图和录像截取第 10 页的原表并加上定位框、对照图和复算结果。计算和判断由 OreMind 提供，作者没有为软件背书。仓库不含论文全文。
 
+## 在 0.5 中查原报值
+
+[实验问答截图](knowledge.png)使用同一篇论文，展示了由程序整理的表 7 数据。导入后选择「实验问答」，输入「捕收剂 ML-8 用量为 40 g/t 时，铜精矿的回收率是多少？」。选「定位原表」核对 73.17%。该数值是作者报告的回收率，下面的独立复算还需要给矿品位。原 18 秒录像对应 0.4 的复算流程。
+
 ## 复现步骤
 
 1. 按 [README](../README.md) 安装并运行 `oremind-web`。从期刊页面取得 PDF，选择「导入论文」。本次使用的 16 页文件 SHA-256 为 `041cd7b4b1eee171527148b77fd283ee779804a04514b119f115189f02d8543e`。若版本有变，请按表题重新定位。

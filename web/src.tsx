@@ -2,6 +2,7 @@ import React,{useState as state,useEffect as effect,useRef} from "react"
 import {createRoot} from "react-dom/client"
 import {Library,PanelLeft,FileText,ScanLine,Search,Calculator,ChartSpline,FlaskConical,Layers3,BookOpen,Plus,FolderOpen,Download,ArrowLeft,ArrowRight,ChevronLeft,ChevronRight,ChevronDown,Check,CheckCircle2,ShieldCheck,ArrowUpRight,Maximize2,Minus,RefreshCw,Table2,Scale,Target,FileSearch,Info,Database,Upload,LineChart,X,ClipboardList,Activity,Crosshair,FileDown,ArrowRightLeft,BookMarked,ZoomIn,ZoomOut,Microscope} from "lucide-react"
 import "./style.css"
+import {Knowledge,Workbook,displayConditions} from "./Knowledge"
 
 type Obj=Record<string,any>
 const hdr={"X-OreMind":"local"}
@@ -17,13 +18,15 @@ function download(value:any,name='OreMind-review.json'){
  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2500)
 }
 const F=(v:any,d=2)=>v==null?'—':Number(v).toFixed(d)
-const condition=(v:Obj)=>Object.entries(v).filter(([k])=>k.startsWith('condition.')).map(([,x])=>x).join(' · ')||'未注明'
-const tabs:any[]=[['文献复核',BookOpen],['证据检索',Search],['专业计算',Calculator],['图谱估读',ChartSpline],['公开评测',FlaskConical]]
-const comments=['查阅原文、筛选同一条件下的产品，并独立核算回收率。','按原文关键词定位到具体文献和物理页。','使用明确单位和来源的实验数值，结果保留公式与适用条件。','用原图上的刻度、色值或标尺还原科研读数。','用随包的合成数据检查完整关系匹配，不读取私人评测样本。']
+const condition=(v:Obj)=>displayConditions(Object.fromEntries(Object.entries(v).filter(([k])=>k.startsWith('condition.')).map(([k,x])=>[k.slice(10),x])))
+const tabs:any[]=[['文献复核',BookOpen],['证据检索',Search],['专业计算',Calculator],['图谱估读',ChartSpline],['公开评测',FlaskConical],['实验问答',BookMarked]]
+const comments=['查阅原文、筛选同一条件下的产品，并独立核算回收率。','按原文关键词定位到具体文献和物理页。','使用明确单位和来源的实验数值，结果保留公式与适用条件。','用原图上的刻度、色值或标尺还原科研读数。','用随包的合成数据检查完整关系匹配，不读取私人评测样本。','从产品表中查找原报数值，并逐条核实来源与实验条件。']
 function App(){
  const [docs,set]=state<any[]>([]),[doc,choose]=state<any>(null),[page,go]=state(1),[tab,nav]=state(0),[err,warn]=state(''),[busy,spin]=state(false),[collapsed,fold]=state(false)
  const ref=useRef<HTMLInputElement>(null)
- function open(d:any,p=1){choose(d);go(p);nav(0);warn('')}
+ const [pinned,pin]=state(''),[seen,remember]=state(false)
+ function open(d:any,p=1,row=''){if(!row)remember(false);choose(d);go(p);pin(row);nav(0);warn('');window.scrollTo(0,0)}
+ function navigate(i:number){if(i===5)remember(true);nav(i);warn('');window.scrollTo(0,0)}
  async function reload(key=''){const a=await call('papers');set(a);if(a.length){if(key)open(a.find((v:any)=>v.id==key)||a[0]);else choose(a[0])}}
  effect(()=>{reload().catch(e=>warn(e.message))},[])
  async function upload(file?:File){
@@ -36,11 +39,11 @@ function App(){
  <aside>
  <div className="brand"><div className="logo"><Layers3 size={28}/></div>OreMind</div>
  <label className="sideLabel">研究工具</label>
- {tabs.map(([s,I],i)=><button disabled={busy} className={'nav '+(tab===i?'selected':'')} key={i} onClick={()=>{nav(i);warn('')}}><I/>{s}</button>)}
+ {tabs.map(([s,I],i)=><button disabled={busy} className={'nav '+(tab===i?'selected':'')} key={i} onClick={()=>navigate(i)}><I/>{s}</button>)}
  <div className="line"/><label className="sideLabel">本地文献 <span>{docs.length}</span></label>
  <div className="doclist">{docs.map(d=><button disabled={busy} title={d.title} className={'doc '+(doc?.id==d.id&&tab===0?'now':'')} key={d.id} onClick={()=>open(d)}><FileText/><span>{d.name}</span></button>)}</div>
  <button className="loadsample" disabled={busy} onClick={()=>upload()}><FlaskConical/> 载入教学样例</button>
- <div className="local"><ShieldCheck/><div>本地工作区<small>OreMind 0.4.0 Beta 1</small></div></div>
+ <div className="local"><ShieldCheck/><div>本地工作区<small>OreMind 0.6.0 Beta 5</small></div></div>
  </aside>
  <main>
  <header><button className="plain" aria-label="侧栏" onClick={()=>fold(!collapsed)}><PanelLeft/></button><span>工作台</span><ChevronRight className="sep"/><b>{tabs[tab][0]}</b>
@@ -52,12 +55,16 @@ function App(){
  {tab!==0&&<div className="titleBlock"><h1>{tabs[tab][0]}</h1><span>{comments[tab]}</span></div>}
  {tab===0&&(!doc?<div className="panel blank"><div className="emptyIcon"><BookMarked size={36}/></div><h1>从一篇论文开始</h1><p>导入文本型 PDF，在本机核对原表、实验条件和金属回收率。</p>
  <div className="row"><button className="primary" onClick={()=>ref.current?.click()}><Upload/>选择 PDF</button><button onClick={()=>upload()}>试用合成案例</button></div><small>文件和检索索引保存在本机资料目录。最多 40 MiB、400 页。</small></div>:
- <Reader key={doc.id+'-'+page} {...{doc,page,go}}/>)}
+ <>
+ {pinned&&<button className="plain accent back-to-query" onClick={()=>navigate(5)}><ArrowLeft/>返回实验问答</button>}
+ <Reader key={doc.id+'-'+page+pinned} doc={doc} page={page} go={(n:number,target='')=>{pin(target);go(n)}} pinned={pinned}/>
+ </>)}
  {tab===1&&<Find {...{docs,open}}/>}{tab===2&&<Calc/>}{tab===3&&<Vision/>}{tab===4&&<Bench/>}
+ {seen&&<div hidden={tab!==5}><Knowledge docs={docs} current={doc} {...{open,call,download}}/></div>}
  </div></main></div>
 }
-function Reader({doc,page,go}:any){
- const [data,load]=state<any>(),[image,show]=state(''),[err,warn]=state(''),[kind,mode]=state(0),[picked,pick]=state(''),[highlight,light]=state(true),[zoom,scale]=state(100),[focus,focusOn]=state(false)
+function Reader({doc,page,go,pinned}:any){
+ const [data,load]=state<any>(),[image,show]=state(''),[err,warn]=state(''),[kind,mode]=state(0),[picked,pick]=state(''),[highlight,light]=state(true),[zoom,scale]=state(100),[focus,focusOn]=state(!!pinned)
  const path='papers/'+doc.id+'/'+page
  effect(()=>{let active=true,img=''
   call(path).then(d=>active&&load(d)).catch(e=>active&&warn(e.message))
@@ -71,10 +78,15 @@ function Reader({doc,page,go}:any){
    if(!groups[label])groups[label]={items:[],label,element:v.element,group:condition(v),table:p.table,printed:p.printed_table,box:p.bbox}
    groups[label].items.push(r)
  }
- const gs=Object.values(groups),g=groups[picked]||gs[0]
+ const gs=Object.values(groups)
+ const headerTarget=pinned?.startsWith('header:')?Number(pinned.slice(7)):0
+ const linked=headerTarget?gs.find(h=>h.table===headerTarget):pinned?gs.find(h=>h.items.some((item:Obj)=>item.id===pinned)):undefined
+ const g=groups[picked]||linked||(pinned?undefined:gs[0])
  const tbl=data?.tables?.find((t:Obj)=>t.index===g?.table)||data?.tables?.[0]
  const box=g?.box||tbl?.bbox
- const selected=g&&data?.provenance[g.items[0].id]?.fields?.['condition.Condition']?.bbox
+ const selected=g&&!headerTarget&&Object.entries(data?.provenance[g.items[0].id]?.fields||{})
+   .find(([k,v]:[string,any])=>k.startsWith("condition.")&&v?.bbox)?.[1] as any
+ const band=selected?.bbox
  const first=g?.items[0].values
  const peers=g?gs.filter(h=>h.element===g.element&&h.table===g.table&&h.items[0].values.basis===first.basis&&h.items[0].values.product===first.product&&h.items[0].units.grade===g.items[0].units.grade):[]
  const [a,b,c,d]=box||[0,0,0,0]
@@ -84,7 +96,7 @@ function Reader({doc,page,go}:any){
  return <>
  <div className="paperhead"><div><h1 title={doc.title}>{doc.title}</h1>
  <div className="meta"><FileText/> {doc.name}<em/> {doc.total} 页 {stamp&&<><em/> {stamp} 等</>}<em/> <span className="mono">SHA256　{doc.id.slice(0,10)}</span></div></div>
- <button disabled={!data} onClick={()=>download(data,'evidence-p'+page+'.json')}><Download/>导出证据</button></div>
+ <div className="paper-actions"><button disabled={!data} onClick={()=>download(data,'evidence-p'+page+'.json')}><Download/>导出证据</button><Workbook id={doc.id} headers={hdr}/></div></div>
  {err&&<p className="warn">{err}</p>}
  <div className="split">
  <section className="panel preview"><div className="panelHead"><BookOpen/><b>原文</b>
@@ -96,7 +108,7 @@ function Reader({doc,page,go}:any){
  <div className={'sheet '+(focus?'focused':'')}>
  {image&&data?<div className="page" style={{width:focus?'100%':zoom+'%',aspectRatio:focus?((c-a+18)/(d-b+20)).toString():'auto',overflow:focus?'hidden':'visible'}}>
  <img alt="PDF 原页预览" src={image} style={focus?{width:pct(data.width/(c-a+18)),left:pct(-(a-9)/(c-a+18)),top:pct(-(b-10)/(d-b+20)),position:'absolute'}:{}}/>
- {focus&&highlight&&selected&&<div className="groupMark" style={{top:pct((selected[1]-b+10)/(d-b+20)),height:pct((selected[3]-selected[1])/(d-b+20))}}/>}
+ {focus&&highlight&&band&&<div className="groupMark" style={{top:pct((band[1]-b+10)/(d-b+20)),height:pct((band[3]-band[1])/(d-b+20))}}/>}
  {box&&highlight&&!focus&&<div className="mark" style={{left:pct(a/data.width),top:pct(b/data.height),width:pct((c-a)/data.width),height:pct((d-b)/data.height)}}><span>表 {tbl?.printed_table||tbl?.index}</span></div>}</div>:<div className="hint">{err||'正在渲染原页…'}</div>}
  {focus&&tbl&&<div className="focusInfo"><div className="eyebrow">SOURCE　/　P. {page}</div><h3>{tbl.caption||'原表局部'}</h3>
  <p>图中为原页局部。复核时请同时核对表头单位、条件栏与给矿行。</p></div>}
@@ -115,7 +127,9 @@ function Reader({doc,page,go}:any){
  <select aria-label="试验组" value={g.label} onChange={e=>pick(e.target.value)}>{gs.filter(h=>h.element==g.element).map(h=><option key={h.label} value={h.label}>{h.group} {h.table!=g.table?' · 表 '+(h.printed||h.table):''}</option>)}</select>
  <div className="spacer"/><div className="elements">{Array.from(new Set(gs.map(h=>h.element))).map(el=><button key={el} className={g.element===el?'active':''} onClick={()=>pick((gs.find(h=>h.element===el&&g.group===h.group&&h.table===g.table)||gs.find(h=>h.element===el)).label)}>{el}</button>)}</div></div>
  <div className="scroll"><table><thead><tr><th>产品</th><th>产率 (%)</th><th>品位 ({g.items[0].units.grade})</th><th>回收率 (%)</th></tr></thead>
- <tbody>{g.items.map((r:Obj)=><tr key={r.id} title={data.provenance[r.id].quote}><td>{r.values.product}<small>整理行 {data.provenance[r.id].row}</small></td><td>{r.values.yield_pct}</td><td>{r.values.grade}</td><td>{r.values.recovery_pct}</td></tr>)}</tbody></table></div>
+ <tbody>{g.items.map((r:Obj)=><tr className={r.id===pinned?"is-source":""} key={r.id} title={data.provenance[r.id].quote}><td>{r.values.product}<small>整理行 {data.provenance[r.id].row}</small></td><td>{r.values.yield_pct}</td><td>{r.values.grade}</td><td>{r.values.recovery_pct}</td></tr>)}</tbody></table></div>
+ {tbl?.header_source&&<div className="note"><Info/> 这是续表，请核对上一页的表头和单位。
+ <button className="plain accent" onClick={()=>go(tbl.header_source.page,'header:'+tbl.header_source.table)}>查看第 {tbl.header_source.page} 页表头</button></div>}
  <div className="note"><Info/> {g.items[0].values.basis==='unspecified'?'原文未明确回收率基准，请核实作业范围。':'请人工核对同组产品及给矿边界。'}</div></>):kind===1?<Other data={data}/>:kind===2?<Raw data={data}/>:<pre className="fulltext">{data.text||'本页无可读取文字。'}</pre>}
  </section>
  {kind===0&&g&&<Verify key={g.label} {...{g,path,page,tbl}}/>}

@@ -2,6 +2,54 @@
 
 服务按参数注册工具，不自动调用其他 MCP 或 Skill。默认 22 个。仅当 read 和 calc 同时启用时，才注册联合复核工具。
 
+## OreData · 可选的本机复核
+
+先按[复核指南](../docs/data.md)初始化专用目录。启用 `--modules data --data-root ./OreMind-local/review` 后可只读查阅。全部九个模块共 41 个工具。复核与暂存只能通过本机程序进行。
+
+| 工具 | 作用 |
+|---|---|
+| `data_list` | 分来源、状态和证据缺项查找记录 |
+| `data_history` | 逐版核对来源与指标，隐藏审核人和理由 |
+| `data_export` | 返回指定的已通过当前版本，保留质量提示 |
+| `data_from_pdf` | 与 read 联用，按摘要、物理页和记录编号重读产品行 |
+| `data_from_lab` | 与 lab 联用，保留独立试验和技术重复读数 |
+
+## OreLab · 可选的试验设计与分析
+
+`--modules lab` 无需指定文件夹。启用除 data 以外的八个模块共 36 个工具。详见[试验设计指南](../docs/lab.md)和[四组参数](../examples/lab.json)。
+
+| 工具 | 作用 |
+|---|---|
+| `lab_design` | 按给定水平生成单因素、L4、L8 或 L9 随机执行顺序 |
+| `lab_range` | 逐水平列出总和、均值、极差及并列顺序 |
+| `lab_anova` | 分解主效应、失拟和纯误差，在有独立重复时计算 F 与未校正的 p 值 |
+| `lab_compare` | 按组合均值或每次独立试验筛查门槛，保留非支配实测方案 |
+
+## OreFlow · 可选的流程核算
+
+`--modules flow` 只处理显式输入的数字。与 read、calc 同时启用时可以核对指定论文记录。启用除 lab 和 data 以外的七个模块共 32 个工具。详见[流程说明](../docs/flow.md)和[调用参数](../examples/flow.json)。
+
+| 工具 | 作用 |
+|---|---|
+| `flow_balance` | 分别核对各作业和全流程干矿量、组分质量与回收率 |
+| `flow_solve` | 按给定干矿与各组分的分配比例联立求稳态，回代核对 |
+| `flow_verify_pdf` | 复读指定表格记录，核对试验条件、回收率口径与出口指标 |
+
+## OreElectro · 可选的电化学复核
+
+`--modules electro` 提供 3 个纯数值工具。与 vision 同时启用时增加图谱复核。不启用 flow 与 lab 时其余 6 个模块合计 29 个工具。详见[电化学复核说明](../docs/electro.md)和[完整示例](../examples/electro.json)。
+
+| 工具 | 作用 |
+|---|---|
+| `electro_sweep` | 单次折返 CV 或单向 LSV，按采样顺序返回严格内部极值 |
+| `electro_charge` | 电流时间积分，区分正负电量和净电量，已知断点不跨段 |
+| `electro_nyquist` | 按虚部符号复核阻抗模和相角，缺失频率留空 |
+| `electro_review_points` | 对照原图摘要，重新换算手选像素点，再按指定类型复核 |
+
+## OreKnowledge · 可选的实验问答
+
+启用 `--modules knowledge --root ./papers` 后可使用只读工具 `knowledge_search`。也可把 knowledge 加入模块列表。启用 read、calc、vision、bench 和 knowledge 时共 25 个工具。只检查指定的 1 至 4 份 PDF。详见[问题格式、分页和复核要求](../docs/knowledge.md)。
+
 ## OreBench · 可选的合成核验
 
 显式启用 `--modules bench` 或在模块列表中加入 bench。两个工具均只接受默认数据集名 `synthetic-products-v1`，可以省略参数。前者检查随包输入，后者返回汇总数值。

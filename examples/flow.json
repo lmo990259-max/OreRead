@@ -1,0 +1,238 @@
+{
+  "flow_balance": {
+    "data": {
+      "run": "synthetic circuit A",
+      "stages": [
+        "rougher",
+        "cleaner"
+      ],
+      "mass_unit": "t/h",
+      "grade_units": {
+        "Cu": "%",
+        "Au": "g/t"
+      },
+      "dry_basis": true,
+      "steady_state": true,
+      "complete": true,
+      "tolerance_pp": 0.1,
+      "streams": [
+        {
+          "id": "fresh",
+          "role": "feed",
+          "origin": null,
+          "target": "rougher",
+          "mass": 100,
+          "grades": {
+            "Cu": 1.35,
+            "Au": 3
+          },
+          "source": "Synthetic check sheet A / fresh"
+        },
+        {
+          "id": "rough_conc",
+          "role": "transfer",
+          "origin": "rougher",
+          "target": "cleaner",
+          "mass": 50,
+          "grades": {
+            "Cu": 2.4,
+            "Au": 5
+          },
+          "source": "Synthetic check sheet A / rough_conc"
+        },
+        {
+          "id": "reject",
+          "role": "product",
+          "origin": "rougher",
+          "target": null,
+          "mass": 75,
+          "grades": {
+            "Cu": 0.4,
+            "Au": 2
+          },
+          "source": "Synthetic check sheet A / reject"
+        },
+        {
+          "id": "final_conc",
+          "role": "product",
+          "origin": "cleaner",
+          "target": null,
+          "mass": 25,
+          "grades": {
+            "Cu": 4.2,
+            "Au": 6
+          },
+          "source": "Synthetic check sheet A / final_conc"
+        },
+        {
+          "id": "middling",
+          "role": "recycle",
+          "origin": "cleaner",
+          "target": "rougher",
+          "mass": 25,
+          "grades": {
+            "Cu": 0.6,
+            "Au": 4
+          },
+          "source": "Synthetic check sheet A / middling"
+        }
+      ]
+    }
+  },
+  "flow_solve": {
+    "data": {
+      "run": "synthetic circuit A",
+      "stages": [
+        "rougher",
+        "cleaner"
+      ],
+      "mass_unit": "t/h",
+      "grade_units": {
+        "Cu": "%",
+        "Au": "g/t"
+      },
+      "dry_basis": true,
+      "steady_state": true,
+      "complete": true,
+      "tolerance_pp": 0.1,
+      "feeds": [
+        {
+          "id": "fresh",
+          "role": "feed",
+          "origin": null,
+          "target": "rougher",
+          "mass": 100,
+          "grades": {
+            "Cu": 1.35,
+            "Au": 3
+          },
+          "source": "Synthetic check sheet A / fresh"
+        }
+      ],
+      "routes": [
+        {
+          "id": "rough_conc",
+          "role": "transfer",
+          "origin": "rougher",
+          "target": "cleaner",
+          "source": "Synthetic check sheet A / rough_conc",
+          "mass_pct": 40,
+          "distribution_pct": {
+            "Cu": 80,
+            "Au": 62.5
+          }
+        },
+        {
+          "id": "reject",
+          "role": "product",
+          "origin": "rougher",
+          "target": null,
+          "source": "Synthetic check sheet A / reject",
+          "mass_pct": 60,
+          "distribution_pct": {
+            "Cu": 20,
+            "Au": 37.5
+          }
+        },
+        {
+          "id": "final_conc",
+          "role": "product",
+          "origin": "cleaner",
+          "target": null,
+          "source": "Synthetic check sheet A / final_conc",
+          "mass_pct": 50,
+          "distribution_pct": {
+            "Cu": 87.5,
+            "Au": 60
+          }
+        },
+        {
+          "id": "middling",
+          "role": "recycle",
+          "origin": "cleaner",
+          "target": "rougher",
+          "source": "Synthetic check sheet A / middling",
+          "mass_pct": 50,
+          "distribution_pct": {
+            "Cu": 12.5,
+            "Au": 40
+          }
+        }
+      ]
+    }
+  },
+  "flow_verify_pdf": {
+    "data": {
+      "circuit": {
+        "run": "teaching Test A",
+        "stages": [
+          "flotation"
+        ],
+        "mass_unit": "t/h",
+        "grade_units": {
+          "Au": "g/t"
+        },
+        "dry_basis": true,
+        "steady_state": true,
+        "complete": true,
+        "tolerance_pp": 0.1,
+        "streams": [
+          {
+            "id": "ore",
+            "role": "feed",
+            "origin": null,
+            "target": "flotation",
+            "mass": 100,
+            "grades": {
+              "Au": 3
+            },
+            "source": "Synthetic log Test A / ore"
+          },
+          {
+            "id": "C",
+            "role": "product",
+            "origin": "flotation",
+            "target": null,
+            "mass": 5,
+            "grades": {
+              "Au": 48
+            },
+            "source": "Synthetic log Test A / C"
+          },
+          {
+            "id": "T",
+            "role": "product",
+            "origin": "flotation",
+            "target": null,
+            "mass": 95,
+            "grades": {
+              "Au": 0.632
+            },
+            "source": "Synthetic log Test A / T"
+          }
+        ]
+      },
+      "file": "OreRead-demo.pdf",
+      "page": 1,
+      "sha256": "fc70bc204f6facc9fb96c8bdd7e246184790a162ebd8ccc74636f782231dfca4",
+      "analyte": "Au",
+      "stage": null,
+      "boundary_source": "Illustrative match of Test A to the whole teaching circuit",
+      "conditions": {
+        "Test": "A"
+      },
+      "links": [
+        {
+          "stream": "C",
+          "record": "fc70bc204f6facc9-p0001-r0001",
+          "product": "Concentrate"
+        },
+        {
+          "stream": "T",
+          "record": "fc70bc204f6facc9-p0001-r0002",
+          "product": "Tailings"
+        }
+      ]
+    }
+  }
+}

@@ -13,6 +13,9 @@ from oreread.server import review
 class Selection(Strict):
     file: Text = Field(description="Authorized PDF filename, identical to review_evidence")
     page: int = Field(ge=1, le=400, description="Physical page number starting at 1")
+    include_previous_header: bool = Field(default=False, description=(
+        "Allow the preceding page's verified grid header for a numbered continuation. "
+        "Use the same scope as review_evidence."))
     record_ids: list[Text] = Field(min_length=1, max_length=30,
                                    description="Explicit product IDs from review_evidence, same page/table/test only")
     analyte: Text = Field(description="Exact element or component label")
@@ -89,6 +92,7 @@ def link_products(req: Selection, page: dict, digest: str):
 
 
 def verify(directory: Path, req: Selection):
-    data = Library(directory).read(req.file,req.page,1,"evidence")
+    data = Library(directory).read(req.file, req.page, 1, "evidence",
+                                   include_previous_header=req.include_previous_header)
     page = page_records(data["pages"][0],data["sha256"])
     return link_products(req,page,data["sha256"])

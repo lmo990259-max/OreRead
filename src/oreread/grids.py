@@ -25,6 +25,14 @@ def _bands(page):
         region = page.crop((left, edges[0], right, edges[-1]))
         words = region.extract_words(x_tolerance=1.3, y_tolerance=3)
         captions = [w["top"] for w in words if re.match(r"(?i)^(?:表|table)\s*\d+",clean(w["text"]))]
+        # A full-width "Table" label and its number are often distinct PDF words.
+        for i, w in enumerate(words[:-1]):
+            if not re.fullmatch(r"表|续表|table",clean(w["text"]),re.I):
+                continue
+            nxt = words[i+1]
+            if (-1 <= nxt["x0"]-w["x1"] <= 18 and abs(nxt["top"]-w["top"]) < 9
+                    and re.fullmatch(r"S?[0-9]+(?:[-.][0-9]+)*[a-z]?[.:]?",clean(nxt["text"]),re.I)):
+                captions.append(w["top"])
         section = [edges[0]]
         for y in edges[1:]:
             if y-section[-1] > 185 or any(section[-1]+3 < top < y-2 for top in captions):
@@ -132,12 +140,136 @@ def _borderless(page):
                max(l["x1"] for l in region), region[-1]["bottom"]]
         yield dict(bbox=box, method="grouped_text", rows=rows, caption=label, source_headers=head)
 
+
+def segmented_rules(edges):
+    """Join touching horizontal fragments, then group matching full-width rulers."""
+    levels=[]
+    for e in sorted((e for e in edges if e["orientation"]=="h" and e["width"]>10),key=lambda e:e["top"]):
+        if not levels or e["top"]-levels[-1][0]["top"]>1.6:
+            levels.append([])
+        levels[-1].append(e)
+    bands=[]
+    for group in levels:
+        run=[]
+        for e in sorted(group,key=lambda e:e["x0"]):
+            if run and abs(e["x0"]-run[-1][0])<=1 and abs(e["x1"]-run[-1][1])<=1:
+                continue
+            if run and abs(e["x0"]-run[-1][1])>1.8:
+                run=[]
+                break
+            run.append((e["x0"],e["x1"]))
+        if not run or run[-1][1]-run[0][0]<140:
+            continue
+        cuts=[p[0] for p in run]+[run[-1][1]]
+        y=group[0]["top"]
+        for band in bands:
+            a,first=band[0]
+            if abs(first[0]-cuts[0])<2 and abs(first[-1]-cuts[-1])<2 and y-band[-1][0]<190:
+                band.append((y,cuts))
+                break
+        else:
+            bands.append([(y,cuts)])
+    for band in bands:
+        if 3<=len(band)<=50 and len(band[0][1])>2:
+            yield band
+
+
+def segmented_evidence(page,band):
+    """Recover raw evidence only. A component-free recovery or distribution is ambiguous."""
+    from bisect import bisect_right
+    t,cuts=band[0]
+    b=band[-1][0]
+    box=(cuts[0],t,cuts[-1],b)
+    if not (page.bbox[0]<=box[0]<box[2]<=page.bbox[2] and page.bbox[1]<=t<b<=page.bbox[3]):
+        return
+    words=page.filter(lambda v:v.get("top",0)>t+.2).crop(box).extract_words(x_tolerance=1.3,y_tolerance=2)
+    head=[w for w in words if w["top"]<band[1][0]]
+    body=[w for w in words if w["top"]>=band[1][0]]
+    text=" ".join(clean(w["text"]) for w in head)
+    def x(w):
+        return (w["x0"]+w["x1"])/2
+    def cells(line,edges):
+        parts=[[] for _ in range(len(edges)+1)]
+        for w in sorted(line,key=x):
+            parts[bisect_right(edges,x(w))].append(clean(w["text"]))
+        return [" ".join(p) for p in parts]
+    if (len(cuts)>=6 and re.search(r"products?\b",text,re.I) and
+            re.search("yield",text,re.I) and re.search("recovery",text,re.I)):
+        if any(len(e)!=len(cuts) or max(abs(a-b) for a,b in zip(cuts,e))>2 for _,e in band):
+            return
+        rows=[cells(head,cuts[1:-1])]
+        for (start,_),(end,_) in zip(band[1:],band[2:]):
+            block=[w for w in body if start<w["top"]<end]
+            # Keep the group label only where printed, never propagate it as a decision.
+            lines=[]
+            for w in sorted(block,key=lambda w:w["top"]):
+                if not lines or w["top"]-lines[-1][0]["top"]>3:
+                    lines.append([])
+                lines[-1].append(w)
+            for line in lines:
+                row=cells(line,cuts[1:-1])
+                if not row[1] or sum(bool(value) for value in row[2:])<3:
+                    return
+                rows.append(row)
+        reason="回收率未唯一指明对应的组分，保留原表，不能按邻近品位列推定"
+    elif re.search(r"distribution\s+proportion",text,re.I) and re.search("component",text,re.I):
+        lines=[]
+        for w in sorted(body,key=lambda w:w["top"]):
+            if not lines or w["top"]-lines[-1][0]["top"]>4:
+                lines.append([])
+            lines[-1].append(w)
+        if len(lines)<2:
+            return
+        ordered=[sorted(line,key=x) for line in lines]
+        n=sum(clean(w["text"]).lower() in {"ore","tailings","concentrate","feed"} for w in head)
+        if n<4 or n%2 or any(len(line)<=n for line in ordered):
+            return
+        centers=[median(map(x,col)) for col in zip(*(r[-n:] for r in ordered))]
+        gap=min(b-a for a,b in zip(centers,centers[1:]))
+        if gap<12:
+            return
+        boundaries=[centers[0]-gap/2]+[(a+b)/2 for a,b in zip(centers,centers[1:])]
+        first=[w for w in head if re.search("component",w["text"],re.I)]
+        lower=[w for w in head if w["top"]>first[0]["top"]+2]
+        titles=cells(first+lower,boundaries)
+        if titles[1:1+n//2]!=titles[1+n//2:] or not all(titles):
+            return
+        rows=[titles]
+        for line in ordered:
+            if any(abs(x(w)-a)>gap*.25 or not re.fullmatch(r"\d+(?:\.\d+)?",clean(w["text"]))
+                   for w,a in zip(line[-n:],centers)):
+                return
+            if any(x(w)>=boundaries[0] for w in line[:-n]):
+                return
+            rows.append(["".join(clean(w["text"]) for w in line[:-n])]+[clean(w["text"]) for w in line[-n:]])
+        top=[w for w in head if w not in first+lower]
+        split=(centers[n//2-1]+centers[n//2])/2
+        a,d=cells(top,[split])
+        rows.insert(0,["",a]+[""]*(n//2-1)+[d]+[""]*(n//2-1))
+        reason="分布比例不自动视为回收率，需核对原文定义与独立产率"
+    else:
+        return
+    if len(rows)>=3:
+        return dict(bbox=list(box),method="segmented_evidence",rows=rows,evidence_only=reason)
+
+
 def tables(page):
     result=[]
     for table in page.find_tables():
         rows=table.extract()
         if len(rows)>=2 and len(rows[0])>=2 and sum(bool(clean(c)) for r in rows for c in r)>=3:
-            result.append(dict(bbox=list(table.bbox),method="grid",rows=rows,spans=_spans(table)))
+            edges = [col.bbox[0] for col in table.columns]+[table.bbox[2]]
+            result.append(dict(bbox=list(table.bbox),method="grid",rows=rows,spans=_spans(table),
+                               column_edges=edges))
+    lines=page.extract_text_lines(x_tolerance=1.5, return_chars=False)
+    from .observations import observed_tables
+    for item in observed_tables(page,lines):
+        if not any(_overlap(item["bbox"],x["bbox"]) for x in result):
+            result.append(item)
+    for band in segmented_rules(page.edges):
+        item=segmented_evidence(page,band)
+        if item and not any(_overlap(item["bbox"],x["bbox"]) for x in result):
+            result.append(item)
     for item in _borderless(page):
         if not any(_overlap(item["bbox"],x["bbox"]) for x in result):
             result.append(item)
@@ -151,13 +283,19 @@ def tables(page):
             continue
         rows=_aligned(page,box)
         if rows:
-            result.append(dict(bbox=list(box),method="alignment",rows=rows))
-    lines=page.extract_text_lines(x_tolerance=1.5, return_chars=False)
+            from .stacked import stacked_products
+            from .column_products import column_table
+            from .stage_groups import stage_table
+            stacks = (stacked_products(page, box, rows) or column_table(page,box,rows)
+                      or stage_table(page,box,rows))
+            result.append(stacks or dict(bbox=list(box),method="alignment",rows=rows))
     for item in _open_grid(page,lines):
         if not any(_overlap(item["bbox"],x["bbox"]) for x in result):
             result.append(item)
     for item in result:
         _label(item,lines)
+        if not item.get("printed_table") and item.get("method") in ("ruled_groups","alignment","column_products"):
+            _column_caption(page,item)
     return sorted(result,key=lambda t:(t["bbox"][1],t["bbox"][0]))
 
 
@@ -233,3 +371,22 @@ def _label(t,lines):
             return
         if match or re.search(r"[\d.]+\s+[\d.]+",l["text"]):
             break
+
+
+def _column_caption(page, item):
+    """Keep a two-column page from hiding or donating a neighbouring table number."""
+    from .passages import caption_label
+    left, top, right, _ = item["bbox"]
+    if top - page.bbox[1] < 4:
+        return
+    near = page.crop((left, max(page.bbox[1],top-42), right, min(top+3,page.bbox[3])))
+    lines = near.extract_text_lines(x_tolerance=1.4, return_chars=False)
+    for line in reversed(lines[-3:]):
+        text = clean(line["text"])
+        tag = caption_label(text)
+        if tag and tag[0]=="table":
+            item.update(printed_table=tag[1], caption=text,
+                        caption_bbox=[line[k] for k in ("x0","top","x1","bottom")])
+            return
+        if tag or re.search(r"[0-9.]+\s+[0-9.]+",text):
+            return
